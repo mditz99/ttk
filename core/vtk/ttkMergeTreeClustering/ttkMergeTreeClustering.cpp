@@ -416,6 +416,8 @@ int ttkMergeTreeClustering::runCompute(
       pathDist.setDeleteMultiPersPairs(DeleteMultiPersPairs);
       // pathDist.setEpsilon1UseFarthestSaddle(Epsilon1UseFarthestSaddle);
       pathDist.setPersistenceThreshold(PersistenceThreshold);
+      pathDist.setUseMostImportantPairs(useMostImportantPairs_);
+      pathDist.setNumberOfMostImportantPairs(numMostImportantPairs_);
       pathDist.setThreadNumber(this->threadNumber_);
       pathDist.setDebugLevel(this->debugLevel_);
 
