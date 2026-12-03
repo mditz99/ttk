@@ -33,33 +33,32 @@ namespace ttk {
       // link with superArc above and below
       std::vector<idSuperArc> vect_downSuperArcList_, vect_upSuperArcList_;
 
-      //MA_mditz: Complete Branch Decomposition
+      // Complete Branch Decomposition
       bool isSubtree_ = false;
 
       //Temporary: This is just for testing purposes, should be deleted in the future
-      ftm::idNode dataMap;
+      ftm::idNode dataMap_;
 
-      double truePersistence = 0;
+      double truePersistence_ = 0;
 
 
     public:
-      // MA_mditz additions
 
       inline double getTruePersistence() {
-        return truePersistence;
+        return truePersistence_;
       }
 
       inline void setTruePersistence(double tp) {
-        truePersistence = tp;
+        truePersistence_ = tp;
       }
 
       //This is just for testing purposes, should be deleted in the future
       inline ftm::idNode getDataMap() {
-        return dataMap;
+        return dataMap_;
       }
 
       inline void setDataMap(ftm::idNode id) {
-        dataMap = id;
+        dataMap_ = id;
       }
       
       inline bool getIsSubtree() {

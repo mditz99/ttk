@@ -101,7 +101,6 @@ namespace ttk {
         dataType db = b1 > b2 ? b1 - b2 : b2 - b1;
         dataType dd = d1 > d2 ? d1 - d2 : d2 - d1;
         //d = std::sqrt(db * db + dd * dd);
-        //MA_mditz
         d = db * db + dd * dd;
       } else if(n2 < 0) {
         dataType b1 = tree1->getValue<dataType>(n1);

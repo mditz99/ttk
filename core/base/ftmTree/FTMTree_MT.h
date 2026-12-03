@@ -643,8 +643,8 @@ namespace ttk {
 
       idNode getParentSafe(idNode nodeId);
       
-      //MA_mditz CBD
-      void getParents_DAG(idNode nodeId, std::vector<idNode> &res, bool aboveLevel = false, std::vector<int>* levels = nullptr);
+      // CBD
+      void getParentsDAG(idNode nodeId, std::vector<idNode> &res, bool aboveLevel = false, std::vector<int>* levels = nullptr);
 
       void getChildren(idNode nodeId, std::vector<idNode> &res);
 
@@ -656,7 +656,6 @@ namespace ttk {
 
       int getRealNumberOfNodes();
 
-      //MA_mditz
       int getRealNumberOfSuperArcs();
 
       template <class dataType>
@@ -682,11 +681,9 @@ namespace ttk {
 
       int getNodeLevel(idNode nodeId);
 
-      //MA_Mditz addition
-      void getAllNodeLevel(std::vector<int> &res, bool MA_mditz = false);
+      void getAllNodeLevel(std::vector<int> &res, bool isDAG = false);
       
-      //MA_mditz
-      void getAllNodeRangeLevel(std::vector<std::tuple<int,int>> &res);
+      void getAllNodeLevelRanges(std::vector<std::tuple<int,int>> &res);
 
       void getLevelToNode(std::vector<std::vector<idNode>> &res);
 
@@ -903,7 +900,6 @@ namespace ttk {
 
     template <typename dataType>
     struct MergeTree {
-      //MA_mditz
       unsigned int numNodes = 0;
       //
       std::shared_ptr<ftm::Scalars> scalars;

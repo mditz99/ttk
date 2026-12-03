@@ -117,22 +117,15 @@ int ttkMergeTreeDistanceMatrix::run(
     constructTrees(inputTrees2ToUse, intermediateTrees2, !useSadMaxPairs);
   }
 
-  /*
-  MergeTree<dataType> exp = intermediateTrees[0];
-  executeAndPrint(intermediateTrees[0]);
-  executeAndPrint(intermediateTrees[1]);
-  */
-
   std::cout << "[Stats] Members: " << inputTrees.size() << "\n";
 
-  MA_mditz = false;
+  completeBranchDecomposition_ = false;
   parallelize_ = true;
   
   // Verify parameters
   if(not UseFieldDataParameters) {
     if(Backend == 0) {
       branchDecomposition_ = true;
-      //MA_mditz
       normalizedWasserstein_ = false;
       keepSubtree_ = false;
       baseModule_ = 0;
@@ -152,7 +145,7 @@ int ttkMergeTreeDistanceMatrix::run(
       keepSubtree_ = true;
       baseModule_ = 2;
     } else if(Backend == 5){
-      MA_mditz = true;
+      completeBranchDecomposition_ = true;
       keepSubtree_ = false;
       parallelize_ = true;
       normalizedWasserstein_ = false;

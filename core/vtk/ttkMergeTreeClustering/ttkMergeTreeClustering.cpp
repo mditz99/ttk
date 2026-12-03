@@ -249,12 +249,11 @@ int ttkMergeTreeClustering::runCompute(
   // Classical distance
   double distance = 0;
 
-  MA_mditz = false;
+  CompleteBranchDecomposition = false;
 
   // Verify parameters
   if(Backend == 0) {
     BranchDecomposition = true;
-    //MA_mditz
     NormalizedWasserstein = false;
     KeepSubtree = false;
   } else if(Backend == 1) {
@@ -270,7 +269,7 @@ int ttkMergeTreeClustering::runCompute(
     NormalizedWasserstein = false;
     KeepSubtree = false;
   } else if(Backend == 5){
-      MA_mditz = true;
+      CompleteBranchDecomposition = true;
       KeepSubtree = false;
       NormalizedWasserstein = false;
       BranchDecomposition = false;
@@ -291,13 +290,13 @@ int ttkMergeTreeClustering::runCompute(
           << "========================================\n"
           << "Backend:            " << Backend << "\n"
           << "Base Module:        " << baseModule << "\n"
-          << "MA mditz:           " << MA_mditz << "\n"
-          << "Acceleration:       " << Acceleration << "\n"
-          << "Stats Test:         " << (statsTest ? "True" : "False") << "\n"
-          << "Parallel For:       " << (parallelFor ? "True" : "False") << "\n"
-          << "Use Threshold CBD:  " << (useThresholdCBD ? "True" : "False") << "\n"
-          << "Global Threshold:   " << globalThreshold << "\n"
-          << "Threshold of CBD:   " << thresholdOfCBD << "\n"
+          << "CompleteBD:         " << CompleteBranchDecomposition << "\n"
+          << "UseLevelRangePruning:       " << UseLevelRangePruning << "\n"
+          << "Stats Test:         " << (StatsTest ? "True" : "False") << "\n"
+          << "Parallel For:       " << (ParallelFor ? "True" : "False") << "\n"
+          << "Use Threshold CBD:  " << (UseCBDThreshold ? "True" : "False") << "\n"
+          << "Global Threshold:   " << GlobalCBDThreshold << "\n"
+          << "Threshold of CBD:   " << CBDThreshold << "\n"
           << "========================================\n";
   */
 
@@ -325,24 +324,23 @@ int ttkMergeTreeClustering::runCompute(
       mergeTreeDistance.setNonMatchingWeight(NonMatchingWeight);
       mergeTreeDistance.setThreadNumber(this->threadNumber_);
       mergeTreeDistance.setDebugLevel(this->debugLevel_);
-      //mditz
-      mergeTreeDistance.setMA_mditz(MA_mditz);
-      mergeTreeDistance.setAcceleration(Acceleration);
-      mergeTreeDistance.setStatsTest(statsTest);
-      mergeTreeDistance.setParallelFor(parallelFor);
-      mergeTreeDistance.setUseThresholdCBD(useThresholdCBD);
-      mergeTreeDistance.setGlobalThreshold(globalThreshold);
-      mergeTreeDistance.setThresholdOfCBD(thresholdOfCBD);
-      mergeTreeDistance.setUseMostImportantPairs(useMostImportantPairs_);
-      mergeTreeDistance.setNumberOfMostImportantPairs(numMostImportantPairs_);
+      mergeTreeDistance.setCompleteBranchDecomposition(CompleteBranchDecomposition);
+      mergeTreeDistance.setUseLevelRangePruning(UseLevelRangePruning);
+      mergeTreeDistance.setStatsTest(StatsTest);
+      mergeTreeDistance.setParallelFor(ParallelFor);
+      mergeTreeDistance.setUseCBDThreshold(UseCBDThreshold);
+      mergeTreeDistance.setGlobalCBDThreshold(GlobalCBDThreshold);
+      mergeTreeDistance.setCBDThreshold(CBDThreshold);
+      mergeTreeDistance.setUseMostImportantPairs(UseMostImportantPairs);
+      mergeTreeDistance.setNumberOfMostImportantPairs(NumberOfMostImportantPairs);
 
-      //Missed in mditz version
+      //Missed in CBD version
       mergeTreeDistance.setDistanceSquaredRoot(distanceSquaredRoot_);
 
       distance = mergeTreeDistance.execute<dataType>(
         intermediateMTrees[0], intermediateMTrees[1], outputMatching);
       
-      if (MA_mditz) {
+      if (CompleteBranchDecomposition) {
         std::vector<ttk::SimplexId> nodeCorr1(
         intermediateTrees[0]->getNumberOfNodes());
         std::vector<ttk::SimplexId> nodeCorr2(
@@ -383,8 +381,8 @@ int ttkMergeTreeClustering::runCompute(
       branchDist.setThreadNumber(this->threadNumber_);
       branchDist.setDebugLevel(this->debugLevel_);
 
-      branchDist.setUseMostImportantPairs(useMostImportantPairs_);
-      branchDist.setNumberOfMostImportantPairs(numMostImportantPairs_);
+      branchDist.setUseMostImportantPairs(UseMostImportantPairs);
+      branchDist.setNumberOfMostImportantPairs(NumberOfMostImportantPairs);
 
       distance = branchDist.execute<dataType>(
         intermediateMTrees[0], intermediateMTrees[1], &outputMatching);
@@ -416,8 +414,8 @@ int ttkMergeTreeClustering::runCompute(
       pathDist.setDeleteMultiPersPairs(DeleteMultiPersPairs);
       // pathDist.setEpsilon1UseFarthestSaddle(Epsilon1UseFarthestSaddle);
       pathDist.setPersistenceThreshold(PersistenceThreshold);
-      pathDist.setUseMostImportantPairs(useMostImportantPairs_);
-      pathDist.setNumberOfMostImportantPairs(numMostImportantPairs_);
+      pathDist.setUseMostImportantPairs(UseMostImportantPairs);
+      pathDist.setNumberOfMostImportantPairs(NumberOfMostImportantPairs);
       pathDist.setThreadNumber(this->threadNumber_);
       pathDist.setDebugLevel(this->debugLevel_);
 
@@ -718,7 +716,7 @@ int ttkMergeTreeClustering::runOutput(
       visuMaker.setIsPersistenceDiagram(IsPersistenceDiagram);
 
       std::vector<double> truePersistences1(tree1->getNumberOfNodes());
-      //mditz: For DarkMatter results
+      // For DarkMatter results
       for(unsigned int i = 0; i < tree1->getNumberOfNodes(); ++i){
         truePersistences1[i] = tree1->getNode(i)->getTruePersistence();
       }
@@ -743,7 +741,7 @@ int ttkMergeTreeClustering::runOutput(
       visuMaker.setVtkOutputSegmentation(vtkOutputSegmentation2);
 
       std::vector<double> truePersistences2(tree2->getNumberOfNodes());
-      //mditz: For DarkMatter results
+      // For DarkMatter results
       for(unsigned int i = 0; i < tree2->getNumberOfNodes(); ++i){
         truePersistences2[i] = tree2->getNode(i)->getTruePersistence();
       }

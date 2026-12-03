@@ -26,23 +26,22 @@ namespace ttk {
 
   class MergeTreeBase : virtual public Debug {
   protected:
-    //MA_mditz
-    bool MA_mditz = false;
-    bool acceleration_ = false;
-    bool parallelFor = false;
-    bool statsTest = false;
-    bool useThresholdCBD_ = true;
-    bool globalThreshold_ = true;
-    double thresholdOfCBD_ = 5.;
+    bool completeBranchDecomposition_ = false;
+    bool useLevelRangePruning_ = false;
+    bool parallelFor_ = false;
+    bool statsTest_ = false;
+    bool useCBDThreshold_ = true;
+    bool globalCBDThreshold_ = true;
+    double cbdThreshold_ = 5.;
     bool postprocess_ = true;
-    bool sortForestSolverInput = false;
+    bool sortForestSolverInput_ = false;
     bool useMostImportantPairs_ = false;
     int numMostImportantPairs_ = 2;
 
     //Prints for debugging or logging
-    bool cbdDebug = false;
-    bool solverDebug = false;
-    bool shortTreeStats = true;
+    bool cbdDebug_ = false;
+    bool solverDebug_ = false;
+    bool shortTreeStats_ = true;
 
     int assignmentSolverID_ = 0;
     bool epsilon1UseFarthestSaddle_ = false;
@@ -93,47 +92,38 @@ namespace ttk {
       postprocess_ = postproc;
     }
 
-    //MA_mditz
-    void setMA_mditz(bool b){
-      MA_mditz = b;
+    void setCompleteBranchDecomposition(bool b){
+      completeBranchDecomposition_ = b;
     }
 
-    //MA_mditz
-    void setAcceleration(bool b) {
-      acceleration_ = b;
+    void setUseLevelRangePruning(bool b) {
+      useLevelRangePruning_ = b;
     }
 
-    //MA_mditz
     void setStatsTest(bool b){
-      statsTest = b;
+      statsTest_ = b;
     }
 
-    //MA_mditz
     void setParallelFor(bool b){
-      parallelFor = b;
+      parallelFor_ = b;
     }
 
-    //MA_mditz
-    void setUseThresholdCBD(bool b){
-      useThresholdCBD_ = b;
+    void setUseCBDThreshold(bool b){
+      useCBDThreshold_ = b;
     }
 
-    //MA_mditz
-    void setGlobalThreshold(bool b){
-      globalThreshold_ = b;
+    void setGlobalCBDThreshold(bool b){
+      globalCBDThreshold_ = b;
     }
 
-    //MA_mditz
-    void setThresholdOfCBD(double b){
-      thresholdOfCBD_ = b;
+    void setCBDThreshold(double b){
+      cbdThreshold_ = b;
     }
 
-    //MA_mditz
     void setUseMostImportantPairs(bool b){
       useMostImportantPairs_ = b;
     }
 
-    //MA_mditz
     void setNumberOfMostImportantPairs(int i){
       numMostImportantPairs_ = i;
     }
@@ -704,7 +694,7 @@ namespace ttk {
     std::shared_ptr<ftm::MergeTree<dataType>> transformToThresholdCBD(std::shared_ptr<ftm::MergeTree<dataType>> &CBD, std::vector<ftm::idNode> &dataMap, int additionalChoices,ftm::MergeTree<dataType>* inputMTptr){
       unsigned int numNodes = CBD->tree.getNumberOfNodes();   
       
-      std::vector<char> stay = globalThreshold_ ? globalThresholdingCBD(CBD,dataMap, additionalChoices,inputMTptr) : localThresholdingCBD(CBD, dataMap, additionalChoices, inputMTptr);
+      std::vector<char> stay = globalCBDThreshold_ ? globalThresholdingCBD(CBD,dataMap, additionalChoices,inputMTptr) : localThresholdingCBD(CBD, dataMap, additionalChoices, inputMTptr);
       //Consequence deletes
       std::vector<char> reachable(numNodes, 0);
       reachable[0] = 1;  // root
@@ -769,7 +759,7 @@ namespace ttk {
           numTCBD++;
       }
 
-      if (cbdDebug) { 
+      if (cbdDebug_) { 
         std::cout << "Stay: \n";
         for (unsigned int i = 0; i < numNodes; ++i){
           std::cout << "(" << i <<", "  << bool(stay[i]) << "); ";
@@ -800,10 +790,10 @@ namespace ttk {
             oldToNew[nId] = numAddedNodes;
             newNode->setIsSubtree(oldNode->getIsSubtree());
 
-            if (!oldNode->getIsSubtree() || sortForestSolverInput) {
+            if (!oldNode->getIsSubtree() || sortForestSolverInput_) {
               newNode->setOrigin(oldToNew[oldNode->getOrigin()]); //Should be fine because the only relevant origins are the direct unique parent and by inout CBD's construction they should appear beforehand
             }
-            if (sortForestSolverInput) {
+            if (sortForestSolverInput_) {
               newNode->setDataMap(oldNode->getDataMap());
               //newNode->setVertexId(oldNode->getVertexId());
               newNode->setVertexId2(oldNode->getVertexId2());
@@ -815,7 +805,7 @@ namespace ttk {
       }
 
       //Temporary as Origin must be stored for both branch nodes and subtrees, meaning oldToNew must be fully set... This is usually unnecessary
-      if (sortForestSolverInput) {
+      if (sortForestSolverInput_) {
         for(unsigned int nId = 0; nId < CBD->tree.getNumberOfNodes(); ++nId){
           if (!stay[nId]) continue;
           ttk::ftm::Node* oldNode = CBD->tree.getNode(nId);
@@ -850,7 +840,7 @@ namespace ttk {
       ftm::MergeTree<dataType>* inputMTptr, ftm::idNode pId, ftm::idNode cId ) {
       
       using DataMap = std::vector<ftm::idNode>;
-      bool useDataMap = postprocess_ || useThresholdCBD_ || sortForestSolverInput;
+      bool useDataMap = postprocess_ || useCBDThreshold_ || sortForestSolverInput_;
       //=====================================================
       //Bottom up  through Edge Recursion of Input MergeTree
       //=====================================================
@@ -902,7 +892,7 @@ namespace ttk {
           dataMap[0] = pId;
           dataMap[1] = cId;
           //Temporary
-          if (sortForestSolverInput) {
+          if (sortForestSolverInput_) {
             completeBDptr->tree.getNode(0)->setDataMap(pId);
             completeBDptr->tree.getNode(1)->setDataMap(cId);
             //completeBDptr->tree.getNode(0)->setVertexId(inputMTptr->tree.getNode(pId)->getVertexId());
@@ -926,16 +916,16 @@ namespace ttk {
 
         //---------------------------------------------------------
         //Recurse
-        std::vector<std::shared_ptr<ftm::MergeTree<dataType>>> recursion_results(numCcs);
-        std::vector<DataMap> recursion_DataMaps(numCcs);
+        std::vector<std::shared_ptr<ftm::MergeTree<dataType>>> recursionResults(numCcs);
+        std::vector<DataMap> recursionDataMaps(numCcs);
         
         #ifdef TTK_ENABLE_OPENMP4
-        #pragma omp parallel for if(parallelFor)
+        #pragma omp parallel for if(parallelFor_)
         #endif
         for(unsigned int i = 0; i < numCcs; ++i){
           auto result = computeCompleteBranchDecomposition<dataType>(inputMTptr, cId, ccs[i]);
-          recursion_results[i] = result.first;
-          recursion_DataMaps[i] = result.second;          
+          recursionResults[i] = result.first;
+          recursionDataMaps[i] = result.second;          
         }    
         
         //---------------------------------------------------------
@@ -944,7 +934,7 @@ namespace ttk {
                         
         unsigned int numNodesResult = 1; //main subtree node
         for(unsigned int i = 0; i < numCcs; ++i){
-          std::shared_ptr<ftm::MergeTree<dataType>> currCBD = recursion_results[i];
+          std::shared_ptr<ftm::MergeTree<dataType>> currCBD = recursionResults[i];
           unsigned int currNum = currCBD->scalars->size;
           numNodesResult += currNum; //add on of recursive result
           std::vector<ftm::idNode> cs;
@@ -972,7 +962,7 @@ namespace ttk {
           dataMap = DataMap(numNodesResult);
           dataMap[0] = pId;
           //Temporary
-          if (sortForestSolverInput) {
+          if (sortForestSolverInput_) {
             completeBDptr->tree.getNode(0)->setDataMap(pId);
             //completeBDptr->tree.getNode(0)->setVertexId(inputMTptr->tree.getNode(pId)->getVertexId());
             completeBDptr->tree.getNode(0)->setVertexId2(inputMTptr->tree.getNode(pId)->getVertexId2());
@@ -991,8 +981,8 @@ namespace ttk {
 
         for(unsigned int i = 0; i < numCcs; ++i){
           //cciIH := CBD of Merge Tree rooted at [c,cc_i] through induction hypothesis 
-          std::shared_ptr<ftm::MergeTree<dataType>> cciIH = recursion_results[i];
-          DataMap ldmIH = recursion_DataMaps[i];
+          std::shared_ptr<ftm::MergeTree<dataType>> cciIH = recursionResults[i];
+          DataMap ldmIH = recursionDataMaps[i];
 
           unsigned int currOffset = numAddedNodes;
           mainSTNodes[i] = currOffset;
@@ -1014,7 +1004,7 @@ namespace ttk {
             if(useDataMap){ 
               dataMap[newId] = ldmIH[nId];
               //Temporary
-              if (sortForestSolverInput) {
+              if (sortForestSolverInput_) {
                 newNode->setDataMap(nId);
                 //newNode->setVertexId(oldNode->getVertexId());
                 newNode->setVertexId2(oldNode->getVertexId2());
@@ -1052,7 +1042,7 @@ namespace ttk {
             if (useDataMap) {
               dataMap[currExtendedMainBranch] = dataMap[currMainBranch];
               //Temporary
-              if (sortForestSolverInput) {
+              if (sortForestSolverInput_) {
                 //completeBDptr->tree.getNode(currExtendedMainBranch)->setDataMap(pId);
                 //completeBDptr->tree.getNode(1)->setDataMap(cId);
                 //completeBDptr->tree.getNode(0)->setVertexId(inputMTptr->tree.getNode(pId)->getVertexId());
@@ -1097,17 +1087,17 @@ namespace ttk {
       auto CBD = result.first;
       dataMap = result.second;
 
-      if (useThresholdCBD_) {
+      if (useCBDThreshold_) {
         std::vector<ftm::idNode> leaves;
         inputMTptr->tree.getLeavesFromTree(leaves);
 
 
         // number of leaves decremented as most persistent branch either way a choice
-        unsigned int additionalChoices = static_cast<unsigned int>(((leaves.size()-1) * thresholdOfCBD_) / 100.0);
-        if (cbdDebug) {
+        unsigned int additionalChoices = static_cast<unsigned int>(((leaves.size()-1) * cbdThreshold_) / 100.0);
+        if (cbdDebug_) {
           std::cout << "Additional Choices:" << additionalChoices << "\n"
                     << "Leaves size: " << leaves.size() << "\n"
-                    << "thresholdOfCBD: " << thresholdOfCBD_ << "\n";
+                    << "thresholdOfCBD: " << cbdThreshold_ << "\n";
         }
         CBD = transformToThresholdCBD<dataType>(CBD, dataMap, additionalChoices, inputMTptr);
       }
@@ -1268,16 +1258,16 @@ namespace ttk {
     }
 
     template <class dataType>
-    void MA_mditz_print(ftm::MergeTree<dataType> &exp){
-      MA_mditz_print<dataType>(&(exp.tree));
+    void printCompleteBranchDecomposition(ftm::MergeTree<dataType> &exp){
+      printCompleteBranchDecomposition<dataType>(&(exp.tree));
     }
     template <class dataType>
-    void MA_mditz_print(ftm::FTMTree_MT *exp){
+    void printCompleteBranchDecomposition(ftm::FTMTree_MT *exp){
       for (unsigned int i = 0; i < exp->getNumberOfNodes(); ++i){
         std::vector<ftm::idNode> cs;
         std::vector<ftm::idNode> ps;
         exp->getChildren(i, cs);
-        exp->getParents_DAG(i, ps);
+        exp->getParentsDAG(i, ps);
 
         //if(cs.empty() && ps.empty())
         //  continue;
@@ -1286,7 +1276,7 @@ namespace ttk {
         std::cout << "\n---Scalar: "  << exp->template getValue<dataType>(i);
         std::cout << "\n---Is subtree: " << exp->getNode(i)->getIsSubtree() ;
         //Temporary
-        if(!exp->getNode(i)->getIsSubtree() || sortForestSolverInput){
+        if(!exp->getNode(i)->getIsSubtree() || sortForestSolverInput_){
           std::cout << "\n---Origin: " << exp->getNode(i)->getOrigin();
           std::cout << "\n---Origin Scalar: " << exp->template getValue<dataType>(exp->getNode(i)->getOrigin());
           std::cout << "\n---VertexID2: " << exp->getNode(i)->getVertexId2();
@@ -1316,8 +1306,8 @@ namespace ttk {
                                bool cleanTreeT,
                                double persistenceThreshold,
                                std::vector<int> &nodeCorr,
-                               std::vector<ftm::idNode> &dataMap, //mditz
-                               ftm::MergeTree<dataType> &preprocessed_MT,
+                               std::vector<ftm::idNode> &dataMap,
+                               ftm::MergeTree<dataType> &preprocessedMT,
                                bool deleteInconsistentNodes = true,
                                bool removeMergedSaddles = false,
                                int treeIdx = -1
@@ -1360,7 +1350,7 @@ namespace ttk {
       size_t preprocTreeSize = tree->getRealNumberOfNodes();
       size_t preprocTreeLeaves = tree->getNumberOfLeavesFromTree();
 
-      //mditz:Associating postprocessing pipeline with mergetreeclustering; Can be organized using an array, or keep and subsitute the call in TCBD computation
+      // Associating postprocessing pipeline with mergetreeclustering; Can be organized using an array, or keep and subsitute the call in TCBD computation
       if(postprocess_){
         for(unsigned int i = 0; i < tree->getNumberOfNodes(); ++i) {
           //std::cout << static_cast<double>(tree->template getNodePersistence<dataType>(i)) << " is "<< i<<'`s True persistence\n';
@@ -1377,25 +1367,25 @@ namespace ttk {
       
 
 
-      if (statsTest){
+      if (statsTest_){
         std::cout << "[StatsTest] MTn: " << tree->getRealNumberOfNodes() << "\n";
         std::cout << "[StatsTest] MTm: " << tree->getRealNumberOfSuperArcs() << "\n";
       }
 
-        if (cbdDebug) {
+        if (cbdDebug_) {
            std::cout << "\n\n========================================\n"
           << "     Preprocessed Merge Tree     \n"
           << "========================================\n";
-          MA_mditz_print(mTree);
+          printCompleteBranchDecomposition(mTree);
           std::cout << "========================================\n";
         }
       
-      if(MA_mditz){
+      if(completeBranchDecomposition_){
         
-        preprocessed_MT = ftm::copyMergeTree(mTree);
+        preprocessedMT = ftm::copyMergeTree(mTree);
         
         mTree = *computeCompleteBranchDecomposition<dataType>(&mTree, dataMap);
-        if (shortTreeStats) {
+        if (shortTreeStats_) {
           /*
           std::vector<ftm::idNode> subtrees;
           for (unsigned int i = 0; i < tree->getNumberOfNodes(); ++i) {
@@ -1412,24 +1402,24 @@ namespace ttk {
         } 
 
         tree = &(mTree.tree);
-        if (statsTest){
+        if (statsTest_){
           std::cout << "[StatsTest] CBDn: " << tree->getRealNumberOfNodes() << "\n";
           std::cout << "[StatsTest] CBDm: " << tree->getRealNumberOfSuperArcs() << "\n";
         }
         
       }
       
-      if(not MA_mditz and branchDecompositionT
+      if(not completeBranchDecomposition_ and branchDecompositionT
          and (not isPersistenceDiagram_ or convertToDiagram_)){
         tree = computeBranchDecomposition<dataType>(tree, treeNodeMerged);
         
-        if (shortTreeStats) {
+        if (shortTreeStats_) {
           
           ss << "[" <<treeIdx <<"]:|MT|:" << preprocTreeSize << ";|BDT|:" << tree->getRealNumberOfNodes() << "\n";
           std::cout << ss.str() ;
         }
         
-        if (statsTest){
+        if (statsTest_){
           std::cout << "[StatsTest] BDTn: " << tree->getRealNumberOfNodes() << "\n";
           std::cout << "[StatsTest] BDTm: " << tree->getRealNumberOfSuperArcs() << "\n";
         }
@@ -1439,41 +1429,41 @@ namespace ttk {
       }
       
       // - Delete multi pers pairs
-      if(deleteMultiPersPairs_ and not MA_mditz)
+      if(deleteMultiPersPairs_ and not completeBranchDecomposition_)
         deleteMultiPersPairs<dataType>(tree, branchDecompositionT);
 
       
       // - Remove min max pair
       // verifyPairsTree(tree);
       
-      if(not useMinMaxPairT and not MA_mditz)
+      if(not useMinMaxPairT and not completeBranchDecomposition_)
         dontUseMinMaxPair<dataType>(tree);
       
       // - Epsilon 2 and 3 processing
-      if(branchDecompositionT and not isPersistenceDiagram_ and not MA_mditz)
+      if(branchDecompositionT and not isPersistenceDiagram_ and not completeBranchDecomposition_)
         persistenceMerging<dataType>(tree, epsilon2Tree, epsilon3Tree);
 
       
       // - Tree cleaning (remove unused nodes)
-      if(cleanTreeT and not MA_mditz) {
+      if(cleanTreeT and not completeBranchDecomposition_) {
         ftm::cleanMergeTree<dataType>(mTree, nodeCorr, branchDecompositionT);
         tree = &(mTree.tree);
         reverseNodeCorr(tree, nodeCorr);
       }
       
-      if (branchDecompositionT && not MA_mditz && sortForestSolverInput) {
+      if (branchDecompositionT && not completeBranchDecomposition_ && sortForestSolverInput_) {
         for (unsigned int i = 0; i < tree->getNumberOfNodes(); i++) {
           tree->getNode(i)->setDataMap(nodeCorr[i]);
         }
       }
       /*
       std::cout << "============================\n";
-      if (not MA_mditz) {
+      if (not completeBranchDecomposition_) {
           std::cout << "BDT:\n";
-          MA_mditz_print(mTree);
+          printCompleteBranchDecomposition(mTree);
       } else {
           std::cout << "\nTCBD:\n";
-          MA_mditz_print(mTree);
+          printCompleteBranchDecomposition(mTree);
       }
       std::cout << "============================\n";
       */
@@ -1527,12 +1517,12 @@ namespace ttk {
                               bool cleanTreeT,
                               std::vector<int> &nodeCorr,        // No double before this!
                               std::vector<ftm::idNode> &dataMap,
-                              ftm::MergeTree<dataType> &preprocessed_MT,
+                              ftm::MergeTree<dataType> &preprocessedMT,
                               bool deleteInconsistentNodes = true,
                               bool removeMergedSaddles = false) {
         preprocessingPipeline<dataType>(
             mTree, epsilonTree, epsilon2Tree, epsilon3Tree, branchDecompositionT,
-            useMinMaxPairT, cleanTreeT, this->persistenceThreshold_, nodeCorr, dataMap, preprocessed_MT,
+            useMinMaxPairT, cleanTreeT, this->persistenceThreshold_, nodeCorr, dataMap, preprocessedMT,
             deleteInconsistentNodes, removeMergedSaddles);
     }
 
@@ -1869,7 +1859,7 @@ namespace ttk {
 
     //Not fully implemented. Instead of converting, we use saved MT from preprocessing for now.
     template <class dataType>
-    ftm::MergeTree<dataType> completeBDToMergeTree( ftm::FTMTree_MT *CBD1,
+    ftm::MergeTree<dataType> cbdToMergeTree( ftm::FTMTree_MT *CBD1,
                                                     ftm::FTMTree_MT *CBD2,
                                                     std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>  &outputMatching,
                                                     std::vector<ftm::idNode> dataMap1,
@@ -1956,7 +1946,7 @@ namespace ttk {
       outputMatching.clear();
       outputMatching.insert(outputMatching.end(), toAdd.begin(), toAdd.end());
 
-      if (cbdDebug) {
+      if (cbdDebug_) {
         std::cout << "\nMatching converted from CBD to Merge Tree with size "<< outputMatching.size()<< " : ";
         for (auto t : outputMatching) {
           std::cout << "(" <<std::to_string(std::get<0>(t)) <<";"<<std::to_string(std::get<1>(t)) <<"), ";

@@ -51,7 +51,7 @@ namespace ttk {
 
     double minMaxPairWeight_ = 1.0;
 
-    //MA_mditz Debugging
+    // Debugging
     int nodesDone = 0;
     double itParentTime = 0;
     double computeTime = 0;
@@ -81,7 +81,6 @@ namespace ttk {
     // Parallel version data
     std::vector<std::vector<ftm::idNode>> tree2LevelToNode_;
     std::vector<int> tree1Level_, tree2Level_;
-    //MA_mditz
     std::vector<std::tuple<int,int>> tree1Range_, tree2Range_; 
 
   public:
@@ -241,10 +240,10 @@ namespace ttk {
           int const forestTableJ = children2[j] + 1;
           // Cost of assigning i and j
           costMatrix[i][j] = treeTable[forestTableI][forestTableJ];
-          //MA_mditz Sollte angepasst werden
+          // TODO: should be adapted
           /*
           if(not checkEntry(children1[i],children2[j],tree1,tree2)
-             and not keepSubtree_ and not MA_mditz)
+             and not keepSubtree_ and not completeBranchDecomposition_)
             printErr("different levels!"); // should be impossible
           */
         }
@@ -258,7 +257,7 @@ namespace ttk {
         costMatrix[nRows][j] = treeTable[0][forestTableJ];
       }
       costMatrix[nRows][nCols] = 0;
-      if (solverDebug) {
+      if (solverDebug_) {
         //std::cout << "========================================\n"
          // << "        Cost Matrix after creation       \n"
          // << "========================================\n";
@@ -276,7 +275,7 @@ namespace ttk {
       dataType cost = 0;
       for(const auto &mTuple : matchings) {
         cost += std::get<2>(mTuple);
-        /* Before mditz
+        /* Before CBD
         if(std::get<0>(mTuple) >= (int)children1.size()
            || std::get<1>(mTuple) >= (int)children2.size() )
           continue;
@@ -287,7 +286,7 @@ namespace ttk {
         bool erased1 = std::get<0>(mTuple) >= (int)children1.size();
         bool erased2 = std::get<1>(mTuple) >= (int)children2.size();
         if (erased1 || erased2 ) {
-          if (MA_mditz) {
+          if (completeBranchDecomposition_) {
             int const tableId1 = erased1? 0 : children1[std::get<0>(mTuple)] + 1;
             int const tableId2 = erased2? 0 : children2[std::get<1>(mTuple)] + 1;
 
@@ -346,16 +345,16 @@ namespace ttk {
       std::vector<ftm::idNode> &dataMap2) {
 
       //In case of CBD computation and both subtree nodes, compute all choice pairs
-      if (MA_mditz and (tree1->getNode(i-1)->getIsSubtree() and tree2->getNode(j-1)->getIsSubtree())){
+      if (completeBranchDecomposition_ and (tree1->getNode(i-1)->getIsSubtree() and tree2->getNode(j-1)->getIsSubtree())){
 
-        std::tuple<dataType, ftm::idNode, ftm::idNode> term_pairChoices = computeTermSinglePairing_MA_mditz<dataType>(children1,children2,treeTable);
+        std::tuple<dataType, ftm::idNode, ftm::idNode> term_pairChoices = computeTermSinglePairingCBD<dataType>(children1,children2,treeTable);
         forestTable[i][j] = std::get<0>(term_pairChoices);
         if(postprocess_)
           forestBackTable[i][j] = {std::make_tuple(std::get<1>(term_pairChoices), std::get<2>(term_pairChoices))};
 
         return;
       } 
-      if (MA_mditz and (tree1->getNode(i-1)->getIsSubtree() + tree2->getNode(j-1)->getIsSubtree()) == 1){
+      if (completeBranchDecomposition_ and (tree1->getNode(i-1)->getIsSubtree() + tree2->getNode(j-1)->getIsSubtree()) == 1){
         std::cout << "\nOne subtree node and one branch node entered computeForestDistance\n";
       }
         
@@ -366,7 +365,7 @@ namespace ttk {
         // Term 3
         Timer t_assignment;
         std::vector<std::tuple<int, int>> forestAssignment;
-        if (sortForestSolverInput && (!MA_mditz or thresholdOfCBD_ == 0)) {
+        if (sortForestSolverInput_ && (!completeBranchDecomposition_ or cbdThreshold_ == 0)) {
           
           auto make_sorter = [](const auto& tree) {
               return [&tree](const auto& left, const auto& right) {
@@ -411,25 +410,25 @@ namespace ttk {
 
           std::sort(children2.begin(), children2.end(), make_sorter(tree2));
 
-          if (solverDebug) {
+          if (solverDebug_) {
             std::cout <<"\n(" << i -1 << ", " << j -1 << ")~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~\n";
             std::cout << "\nTree1: Children of "<< i-1 << " sorted with size "<< children1.size()<< " : ";
             for (auto t : children1) {
               std::cout << "(" <<t <<";"<< tree1->getNode(t)->getVertexId2() <<";"<<tree1->getNode(tree1->getNode(t)->getOrigin())->getVertexId2()<<";"<< tree1->getNode(t)->getOrigin()<<"), ";
             }
             //std::cout << "\nTree1 structure:\n";
-            //MA_mditz_print<dataType>(tree1);
+            //printCompleteBranchDecomposition<dataType>(tree1);
 
             std::cout << "\nTree2: Children of "<< j-1 << " sorted with size "<< children2.size()<< " : ";
             for (auto t : children2) {
               std::cout << "(" <<t <<";"<< tree2->getNode(t)->getVertexId2() <<";"<<tree2->getNode(tree2->getNode(t)->getOrigin())->getVertexId2()<<";"<< tree2->getNode(t)->getOrigin()<<"), ";
             }
             //std::cout << "\nTree2 structure:\n";
-            //MA_mditz_print<dataType>(tree2);
+            //printCompleteBranchDecomposition<dataType>(tree2);
           }
         }
         
-        if (solverDebug) 
+        if (solverDebug_) 
           std::cout <<"\n(" << i -1 << ", " << j -1 << ") Cost Matrix\n";
         forestTerm3 = forestAssignmentProblem<dataType>(
           tree1, tree2, treeTable, children1, children2, forestAssignment);
@@ -437,7 +436,7 @@ namespace ttk {
         
         
         
-        if(not parallelize_ or (statsTest and omp_get_num_threads() == 1)){
+        if(not parallelize_ or (statsTest_ and omp_get_num_threads() == 1)){
           std::cout << "[StatsTest] AssInst: " << children1.size()*children2.size() << "\n"; 
           t_assignment_time_ += t_assignment.getElapsedTime();
           sizeAssignment += children1.size()*children2.size();
@@ -451,7 +450,7 @@ namespace ttk {
           forestTable[i][j] = forestTerm3;
           // Add backtracking information
           
-          if (solverDebug) {
+          if (solverDebug_) {
             std::cout << std::setprecision(std::numeric_limits<double>::max_digits10) 
               << "forestTerm3 with cost " << forestTerm3 << " and assignment: ";
               for(auto a : forestAssignment)
@@ -513,7 +512,7 @@ namespace ttk {
       std::vector<std::vector<std::vector<std::tuple<int, int>>>> &forestBackTable) {
 
       std::vector<std::tuple<int, int>> backTrack; 
-      bool cbdSubtree = MA_mditz and tree1->getNode(nodeI)->getIsSubtree();
+      bool cbdSubtree = completeBranchDecomposition_ and tree1->getNode(nodeI)->getIsSubtree();
       std::vector<ftm::idNode> children;
       tree1->getChildren(nodeI, children);
       
@@ -552,7 +551,7 @@ namespace ttk {
       int i,
       std::vector<std::vector<dataType>> &treeTable,
       std::vector<std::vector<dataType>> &forestTable) {
-      if(MA_mditz and tree1->getNode(nodeI)->getIsSubtree())
+      if(completeBranchDecomposition_ and tree1->getNode(nodeI)->getIsSubtree())
         treeTable[i][0] = forestTable[i][0];
       else
         treeTable[i][0] = forestTable[i][0] + deleteCost<dataType>(tree1, nodeI);
@@ -568,7 +567,7 @@ namespace ttk {
       std::vector<std::vector<std::vector<std::tuple<int, int>>>> &forestBackTable) {
 
       std::vector<std::tuple<int, int>> backTrack; 
-      bool cbdSubtree = MA_mditz and tree2->getNode(nodeJ)->getIsSubtree();
+      bool cbdSubtree = completeBranchDecomposition_ and tree2->getNode(nodeJ)->getIsSubtree();
       std::vector<ftm::idNode> children;
       tree2->getChildren(nodeJ, children);
       
@@ -603,7 +602,7 @@ namespace ttk {
       int j,
       std::vector<std::vector<dataType>> &treeTable,
       std::vector<std::vector<dataType>> &forestTable) {
-      if(MA_mditz and tree2->getNode(nodeJ)->getIsSubtree())
+      if(completeBranchDecomposition_ and tree2->getNode(nodeJ)->getIsSubtree())
         treeTable[0][j] = forestTable[0][j];
       else
         treeTable[0][j] = forestTable[0][j] + insertCost<dataType>(tree2, nodeJ);
@@ -636,14 +635,13 @@ namespace ttk {
       return std::make_tuple(tempMin, bestIdNode);
     }
 
-    //MA_mditz
     template <class dataType>
     std::tuple<dataType, ftm::idNode, ftm::idNode>
-      computeTermSinglePairing_MA_mditz(  std::vector<ftm::idNode> &children1,
+      computeTermSinglePairingCBD(  std::vector<ftm::idNode> &children1,
                                     std::vector<ftm::idNode> &children2,
                                     std::vector<std::vector<dataType>> &treeTable){
-      if(not MA_mditz)
-        this->printErr("Computing Single Pairing Term while MA_mditz is false");
+      if(not completeBranchDecomposition_)
+        this->printErr("Computing Single Pairing Term while completeBranchDecomposition_ is false");
       dataType tempMin = std::numeric_limits<dataType>::max();
       ftm::idNode bestIdNode1 = 0;
       ftm::idNode bestIdNode2 = 0;
@@ -673,7 +671,7 @@ namespace ttk {
       std::vector<std::vector<std::tuple<int, int>>> &treeBackTable,
       std::vector<ftm::idNode> &children1,
       std::vector<ftm::idNode> &children2) {
-      bool subtreesCBD = MA_mditz and (tree1->getNode(nodeI)->getIsSubtree() and tree2->getNode(nodeJ)->getIsSubtree());
+      bool subtreesCBD = completeBranchDecomposition_ and (tree1->getNode(nodeI)->getIsSubtree() and tree2->getNode(nodeJ)->getIsSubtree());
 
       dataType treeTerm3;
       // Term 3
@@ -791,7 +789,7 @@ namespace ttk {
               useTreeTable = (tupleI != i && tupleJ != j);
               backQueue.emplace(tupleI, tupleJ, useTreeTable, false);
               //std::cout << "---- in not useTreetable emplaced: " << tupleI <<", " <<tupleJ << " with useTreeTable " << useTreeTable << "\n";
-            } else if (MA_mditz) {
+            } else if (completeBranchDecomposition_) {
               outputMatching.emplace_back(tupleI == 0? deletionIDTree1 : tupleI, 
                                           tupleJ == 0? deletionIDTree2 : tupleJ, 
                                           0);
@@ -845,11 +843,11 @@ namespace ttk {
        
       int const indR = tree1->getRoot() + 1;
       int const indC = tree2->getRoot() + 1;
-      if(MA_mditz and acceleration_){
-        tree1->getAllNodeRangeLevel(tree1Range_);
-        tree2->getAllNodeRangeLevel(tree2Range_);
+      if(completeBranchDecomposition_ and useLevelRangePruning_){
+        tree1->getAllNodeLevelRanges(tree1Range_);
+        tree2->getAllNodeLevelRanges(tree2Range_);
       }
-      if (!MA_mditz || (useThresholdCBD_ && thresholdOfCBD_ == 0)) {
+      if (!completeBranchDecomposition_ || (useCBDThreshold_ && cbdThreshold_ == 0)) {
         tree1->getAllNodeLevel(tree1Level_);
         tree2->getAllNodeLevel(tree2Level_);
         tree2->getLevelToNode(tree2LevelToNode_);
@@ -930,18 +928,18 @@ namespace ttk {
                      std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>
                        &outputMatching, int tree1Idx = -1, int tree2Idx = -1) {
 
-      if (cbdDebug) {
+      if (cbdDebug_) {
         std::cout << "========================================\n"
           << "        MergeTree Distance Configuration         \n"
           << "========================================\n"
           << std::boolalpha // Prints 'true'/'false' instead of '1'/'0'
-          << "MA_mditz:               " << MA_mditz << "\n"
-          << "acceleration_:          " << acceleration_ << "\n"
-          << "parallelFor:            " << parallelFor << "\n"
-          << "statsTest:              " << statsTest << "\n"
-          << "useThresholdCBD_:       " << useThresholdCBD_ << "\n"
-          << "globalThreshold_:       " << globalThreshold_ << "\n"
-          << "thresholdOfCBD_:        " << thresholdOfCBD_ << "\n"
+          << "completeBranchDecomposition_:               " << completeBranchDecomposition_ << "\n"
+          << "useLevelRangePruning_:          " << useLevelRangePruning_ << "\n"
+          << "parallelFor_:            " << parallelFor_ << "\n"
+          << "statsTest_:              " << statsTest_ << "\n"
+          << "useCBDThreshold_:       " << useCBDThreshold_ << "\n"
+          << "globalCBDThreshold_:       " << globalCBDThreshold_ << "\n"
+          << "cbdThreshold_:        " << cbdThreshold_ << "\n"
           << "branchDecomposition_:   " << branchDecomposition_ << "\n"
           << "DataType:               " << typeid(dataType).name() << '\n'
           << "========================================\n";
@@ -972,34 +970,34 @@ namespace ttk {
       ftm::MergeTree<dataType> &mTree2Int = (saveTree_ ? mTree2Copy : mTree2);
       ftm::FTMTree_MT *tree1 = &(mTree1Int.tree);
       ftm::FTMTree_MT *tree2 = &(mTree2Int.tree);
-      if(not isCalled_ and not isPersistenceDiagram_ and not MA_mditz) {
+      if(not isCalled_ and not isPersistenceDiagram_ and not completeBranchDecomposition_) {
         verifyMergeTreeStructure<dataType>(tree1);
         verifyMergeTreeStructure<dataType>(tree2);
       }
 
-      ftm::MergeTree<dataType> preprocessed_MT1_copy;
-      ftm::MergeTree<dataType> preprocessed_MT2_copy;
+      ftm::MergeTree<dataType> preprocessedMT1_copy;
+      ftm::MergeTree<dataType> preprocessedMT2_copy;
 
-      //mditz:This is only entered with MergeTreeClustering
+      // This is only entered with MergeTreeClustering
       if(preprocess_) {
         treesNodeCorr_.resize(2);
         preprocessingPipeline<dataType>(
           mTree1Int, epsilonTree1_, epsilon2Tree1_, epsilon3Tree1_,
-          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[0], dataMap1, preprocessed_MT1_copy, true, false);
+          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[0], dataMap1, preprocessedMT1_copy, true, false);
         preprocessingPipeline<dataType>(
           mTree2Int, epsilonTree2_, epsilon2Tree2_, epsilon3Tree2_,
-          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[1], dataMap2, preprocessed_MT2_copy,true, false);
+          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[1], dataMap2, preprocessedMT2_copy,true, false);
       }
       tree1 = &(mTree1Int.tree);
       tree2 = &(mTree2Int.tree);
 
-      if (cbdDebug) {
+      if (cbdDebug_) {
         std::cout << "\n========================================\n";
         std::cout << "Tree1 after preprocessing:\n";
-        MA_mditz_print(mTree1);
+        printCompleteBranchDecomposition(mTree1);
         std::cout << "========================================\n";
         std::cout << "\n\nTree2 after preprocessing:\n";
-        MA_mditz_print(mTree2);
+        printCompleteBranchDecomposition(mTree2);
         std::cout << "========================================\n";
       }
       if(tree1Idx != -1 && tree2Idx != -1){
@@ -1055,13 +1053,13 @@ namespace ttk {
       // ----- Postprocessing
       // --------------------
       if(postprocess_) {
-        if (MA_mditz) {
+        if (completeBranchDecomposition_) {
           convertCompleteBranchDecompositionMatching<dataType>(outputMatching, dataMap1, dataMap2, 
                                                             tree1, tree2,   //CBDs
-                                                            &(preprocessed_MT1_copy.tree), &(preprocessed_MT2_copy.tree)); //MergeTrees
+                                                            &(preprocessedMT1_copy.tree), &(preprocessedMT2_copy.tree)); //MergeTrees
 
-          mTree1Int = preprocessed_MT1_copy;
-          mTree2Int = preprocessed_MT2_copy;
+          mTree1Int = preprocessedMT1_copy;
+          mTree2Int = preprocessedMT2_copy;
           
           tree1 = &(mTree1Int.tree);
           tree2 = &(mTree2Int.tree);  
@@ -1074,15 +1072,15 @@ namespace ttk {
             tree1, tree2, outputMatching);
         }
       }
-      if (cbdDebug) {
-        if (cbdDebug) {
+      if (cbdDebug_) {
+        if (cbdDebug_) {
   
           std::cout << "\n========================================\n";
           std::cout << "Tree1 after postprocessing distance:\n";
-          MA_mditz_print(mTree1);
+          printCompleteBranchDecomposition(mTree1);
           std::cout << "========================================\n";
           std::cout << "\n\nTree2 after postprocessing distance:\n";
-          MA_mditz_print(mTree2);
+          printCompleteBranchDecomposition(mTree2);
           std::cout << "========================================\n";
           /*
           std::cout << "\n\nMatching after postprocessing "<< outputMatching.size()<< " : ";
@@ -1146,7 +1144,6 @@ namespace ttk {
       t_assignment_time_ = 0;
       itParentTime = 0;
       computeTime = 0;
-      //MA_mditz
       nodesDone = 0;
       numSinglePairing = 0;
       sizeSinglePairing = 0;
@@ -1161,7 +1158,6 @@ namespace ttk {
       maxdegree2Assignment = 0;
 
       if(parallelize_) {
-        //MA_mditz
         /*
         taskOfNode1 = std::vector<int>(nRows -1, -1);
         taskOfNode2 = std::vector<int>(nCols -1, -1);
@@ -1171,7 +1167,7 @@ namespace ttk {
         parallelEditDistance(tree1, tree2, treeTable, forestTable,
                              treeBackTable, forestBackTable, nRows, nCols, dataMap1, dataMap2);
         
-        if(statsTest){
+        if(statsTest_){
           
           std::cout << "[StatsTest] NodesPerTask: "<< nodePerTask_<<"\n";
           std::cout << "[StatsTest] ParentItTime: " << itParentTime <<"\n";
@@ -1194,12 +1190,11 @@ namespace ttk {
         }
       } else {
         // Distance T1 to empty tree
-        //MA_mditz
         std::vector<std::vector<bool>> entryDone(nRows, std::vector<bool>(nCols, false));
         classicEditDistance(tree1, tree2, true, true, tree1->getRoot(),
                             tree2->getRoot(), treeTable, forestTable,
                             treeBackTable, forestBackTable, nRows, nCols, entryDone);
-        if(onlyEmptyTreeDistance_ and not MA_mditz)
+        if(onlyEmptyTreeDistance_ and not completeBranchDecomposition_)
           return;
         // Distance T2 to empty tree
         classicEditDistance(tree1, tree2, false, true, tree1->getRoot(),
@@ -1220,17 +1215,16 @@ namespace ttk {
                  debug::Priority::INFO);
     }
 
-    //MA_mditz
-    //If acceleration is enabled and distance does not keep subtrees, check if level ranges intersect if MA_mditz, otherwise Wasserstein level check
+    //If acceleration is enabled and distance does not keep subtrees, check if level ranges intersect if CBD, otherwise Wasserstein level check
     bool checkEntry(ftm::idNode nodeI,ftm::idNode nodeJ,
                             ftm::FTMTree_MT *tree1, ftm::FTMTree_MT *tree2){
       if(keepSubtree_)
         return true;
-      if (!MA_mditz or (useThresholdCBD_ && thresholdOfCBD_ == 0)) {
+      if (!completeBranchDecomposition_ or (useCBDThreshold_ && cbdThreshold_ == 0)) {
         return tree1Level_[nodeI] == tree2Level_[nodeJ];
       }
       bool acc = true;
-      if(acceleration_){
+      if(useLevelRangePruning_){
         int maxlevel1 = std::get<1>(tree1Range_[nodeI]);
         int maxlevel2 = std::get<1>(tree2Range_[nodeJ]);
         int minlevel1 = std::get<0>(tree1Range_[nodeI]);
@@ -1297,7 +1291,7 @@ namespace ttk {
           // --- Empty tree to subtree distance
           computeEmptyToSubtreeDistance(tree2, nodeJ, j, treeTable, forestTable);
           //}else{
-        //MA_mditz, brauch fixing sobald MA_mditz + keepSubtree_
+        // TODO: needs fixing once completeBranchDecomposition_ is combined with keepSubtree_
         } else if(checkEntry(nodeI,nodeJ, tree1, tree2)) {
           nodesDone++;
           std::vector<ftm::idNode> children1;
@@ -1377,7 +1371,6 @@ namespace ttk {
                               treeBackTable, forestBackTable, dataMap1, dataMap2, true);
       //std::cout << "T1 -> T2: " << timeOfSteps.getElapsedTime() - sub << std::endl;
 
-      //MA_mditz
       /*
       std::vector<int> numNodesOfTask(newTaskNumber -1 , 0);
       std::vector<int> numNodesOfTaskComputed(newTaskNumber -1 , 0);
@@ -1424,7 +1417,7 @@ namespace ttk {
       if(isTree1)
         for(ftm::idNode const leaf : tree1Leaves)
           treeQueue.emplace(leaf);
-      else if(keepSubtree_ || (MA_mditz && (!thresholdOfCBD_ || thresholdOfCBD_ != 0)))
+      else if(keepSubtree_ || (completeBranchDecomposition_ && (!cbdThreshold_ || cbdThreshold_ != 0)))
         for(ftm::idNode const leaf : tree2Leaves)
           treeQueue.emplace(leaf);
       else if(tree1Level_[i - 1] < (int)tree2LevelToNode_.size())
@@ -1537,7 +1530,6 @@ namespace ttk {
         ftm::FTMTree_MT *treeT = (isTree1) ? tree1 : tree2;
         while(!taskQueue.empty()) {
           nodeT = taskQueue.front();
-          //MA_mditz
           /*
           if (isTree1){
             taskOfNode1[nodeT] = taskNumber;
@@ -1576,27 +1568,26 @@ namespace ttk {
                                     children1, children2);
             double s = computeTimer.getElapsedTime();
             
-            if(statsTest and omp_get_num_threads()==1)
+            if(statsTest_ and omp_get_num_threads()==1)
               computeTime += s;
           }
 
           
           if(not isTree1 and not keepSubtree_
-              and not MA_mditz and checkEntry(nodeI,nodeT, tree1,tree2))
+              and not completeBranchDecomposition_ and checkEntry(nodeI,nodeT, tree1,tree2))
             continue;
           
           std::queue<ftm::idNode> parentQueue;
           Timer parentTimer;
-          if(MA_mditz){
+          if(completeBranchDecomposition_){
             std::vector<ftm::idNode> DAGparents;
-            treeT->getParents_DAG(nodeT,DAGparents);
+            treeT->getParentsDAG(nodeT,DAGparents);
             for(ftm::idNode p : DAGparents){
               parentQueue.emplace(p);
             }
           }
           else  
             parentQueue.emplace(treeT->getParentSafe(nodeT));
-          //MA_mditz
           while(not parentQueue.empty()){ 
             
             ftm::idNode const nodeTParent = parentQueue.front();
@@ -1623,11 +1614,11 @@ namespace ttk {
               taskQueue.emplace(nodeTParent);
               treeNodeDone[nodeTParent] = true;
             }
-          } // while parentQueue loop (MA_mditz)
+          } // while parentQueue loop (CBD)
           double s = parentTimer.getElapsedTime();
           //#pragma omp atomic
           
-          if(statsTest and omp_get_thread_num() == 1)
+          if(statsTest_ and omp_get_thread_num() == 1)
             itParentTime +=s;
           
         }//while nodeI loop
@@ -1731,7 +1722,7 @@ namespace ttk {
          treeChildDone, treeNodeDone)
         {
 #endif
-          //MA_mditz : Before that nodeT used
+          // Before that nodeT used
           // while(nodeT != -1){
           while(!taskQueue.empty()) {
             nodeT = taskQueue.front();
@@ -1756,19 +1747,17 @@ namespace ttk {
                 tree, nodeT, j, treeTable, forestTable);
             }
 
-            //MA_mditz
             std::queue<ftm::idNode> parentQueue;
             // Manage parent
-            if(MA_mditz){
+            if(completeBranchDecomposition_){
               std::vector<ftm::idNode> DAGparents;
-              tree->getParents_DAG(nodeT,DAGparents);
+              tree->getParentsDAG(nodeT,DAGparents);
               for(ftm::idNode p : DAGparents){
                 parentQueue.emplace(p);
               }
             }
             else  
               parentQueue.emplace(tree->getParentSafe(nodeT));
-            //MA_mditz
             while(not parentQueue.empty()){ 
               ftm::idNode const nodeTParent = parentQueue.front();
               parentQueue.pop();

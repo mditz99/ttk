@@ -113,16 +113,15 @@ private:
   // bool useEarlyOut = true;
   int iterationLimit = 100;
   double NonMatchingWeight = 1.0;
-  //MA_mditz
-  bool Acceleration = false;
-  bool MA_mditz = false;
-  bool statsTest = false;
-  bool parallelFor = false;
-  bool useThresholdCBD = true;
-  bool globalThreshold = true;
-  double thresholdOfCBD = 5.;
-  bool useMostImportantPairs_ = false;
-  int numMostImportantPairs_ = 2;
+  bool UseLevelRangePruning = false;
+  bool CompleteBranchDecomposition = false;
+  bool StatsTest = false;
+  bool ParallelFor = false;
+  bool UseCBDThreshold = true;
+  bool GlobalCBDThreshold = true;
+  double CBDThreshold = 5.;
+  bool UseMostImportantPairs = false;
+  int NumberOfMostImportantPairs = 2;
   bool distanceSquaredRoot_ = true;
 
   
@@ -349,7 +348,6 @@ public:
   }
   vtkGetMacro(NormalizedWasserstein, bool);
 
-  //MA_mditz
     void SetDistanceSquaredRoot(bool distanceSquaredRoot) {
     distanceSquaredRoot_ = distanceSquaredRoot;
     Modified();
@@ -358,68 +356,61 @@ public:
     return distanceSquaredRoot_;
   }
 
-  void SetAcceleration(bool acceleration) {
-    Acceleration = acceleration;
+  void SetUseLevelRangePruning(bool acceleration) {
+    UseLevelRangePruning = acceleration;
     Modified();
     resetDataVisualization();
   }
-  vtkGetMacro(Acceleration, bool);
+  vtkGetMacro(UseLevelRangePruning, bool);
 
-  //MA_mditz
   void SetStatsTest(bool b) {
-    statsTest = b;
+    StatsTest = b;
     Modified();
     resetDataVisualization();
   }
-  vtkGetMacro(statsTest, bool);
+  vtkGetMacro(StatsTest, bool);
 
-   //MA_mditz
   void SetParallelFor(bool b) {
-    parallelFor = b;
+    ParallelFor = b;
     Modified();
     resetDataVisualization();
   }
-  vtkGetMacro(parallelFor, bool);
+  vtkGetMacro(ParallelFor, bool);
 
-  //MA_mditz
-  void SetUseThresholdCBD(bool b) {
-    useThresholdCBD = b;
+  void SetUseCBDThreshold(bool b) {
+    UseCBDThreshold = b;
     Modified();
     resetDataVisualization();
   }
-  vtkGetMacro(useThresholdCBD, bool);
+  vtkGetMacro(UseCBDThreshold, bool);
 
-  //MA_mditz
-  void SetGlobalThreshold(bool b) {
-    globalThreshold = b;
+  void SetGlobalCBDThreshold(bool b) {
+    GlobalCBDThreshold = b;
     Modified();
     resetDataVisualization();
   }
-  vtkGetMacro(globalThreshold, bool);
+  vtkGetMacro(GlobalCBDThreshold, bool);
 
-  //MA_mditz
-  void SetThresholdOfCBD(double b) {
-    thresholdOfCBD = b;
+  void SetCBDThreshold(double b) {
+    CBDThreshold = b;
     Modified();
     resetDataVisualization();
   }
-  vtkGetMacro(thresholdOfCBD, double);
+  vtkGetMacro(CBDThreshold, double);
 
-  //MA_mditz
   void SetUseMostImportantPairs(bool b) {
-    useMostImportantPairs_ = b;
+    UseMostImportantPairs = b;
     Modified();
     resetDataVisualization();
   }
-  vtkGetMacro(useMostImportantPairs_, bool);
+  vtkGetMacro(UseMostImportantPairs, bool);
 
-  //MA_mditz
   void SetNumberOfMostImportantPairs(int i) {
-    numMostImportantPairs_ = i;
+    NumberOfMostImportantPairs = i;
     Modified();
     resetDataVisualization();
   }
-  vtkGetMacro(numMostImportantPairs_, int);
+  vtkGetMacro(NumberOfMostImportantPairs, int);
 
 
   void SetKeepSubtree(bool keepSubtree) {

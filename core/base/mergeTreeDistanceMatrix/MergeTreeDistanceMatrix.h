@@ -164,14 +164,13 @@ namespace ttk {
             if(baseModule_ == 0) {
               MergeTreeDistance mergeTreeDistance;
               
-              //MA_mditz
-              mergeTreeDistance.setMA_mditz(MA_mditz);
-              mergeTreeDistance.setAcceleration(acceleration_);
-              mergeTreeDistance.setStatsTest(statsTest);
-              mergeTreeDistance.setParallelFor(parallelFor);
-              mergeTreeDistance.setUseThresholdCBD(useThresholdCBD_);
-              mergeTreeDistance.setGlobalThreshold(globalThreshold_);
-              mergeTreeDistance.setThresholdOfCBD(thresholdOfCBD_);
+              mergeTreeDistance.setCompleteBranchDecomposition(completeBranchDecomposition_);
+              mergeTreeDistance.setUseLevelRangePruning(useLevelRangePruning_);
+              mergeTreeDistance.setStatsTest(statsTest_);
+              mergeTreeDistance.setParallelFor(parallelFor_);
+              mergeTreeDistance.setUseCBDThreshold(useCBDThreshold_);
+              mergeTreeDistance.setGlobalCBDThreshold(globalCBDThreshold_);
+              mergeTreeDistance.setCBDThreshold(cbdThreshold_);
               mergeTreeDistance.setUseMostImportantPairs(useMostImportantPairs_);
               mergeTreeDistance.setNumberOfMostImportantPairs(numMostImportantPairs_);
 

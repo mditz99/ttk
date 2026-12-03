@@ -150,8 +150,8 @@ default_values="0">
 </IntVectorProperty>
 
 <IntVectorProperty
-name="UseThresholdCBD"
-command="SetUseThresholdCBD"
+name="UseCBDThreshold"
+command="SetUseCBDThreshold"
 label="Use Threshold CBD"
 number_of_elements="1"
 default_values="1">
@@ -165,8 +165,8 @@ default_values="1">
 </IntVectorProperty> 
 
 <IntVectorProperty
-name="GlobalThreshold"
-command="SetGlobalThreshold"
+name="GlobalCBDThreshold"
+command="SetGlobalCBDThreshold"
 label="Global Threshold"
 number_of_elements="1"
 default_values="1">
@@ -180,8 +180,8 @@ default_values="1">
 </IntVectorProperty> 
 
 <DoubleVectorProperty
-name="ThresholdOfCBD"
-command="SetThresholdOfCBD"
+name="CBDThreshold"
+command="SetCBDThreshold"
 label="Threshold of CBD (%)"
 number_of_elements="1"
 default_values="5">
@@ -198,9 +198,9 @@ default_values="5">
 </DoubleVectorProperty>
 
 <IntVectorProperty
-name="Acceleration"
-command="SetAcceleration"
-label="Enable Acceleration (MA mditz)"
+name="UseLevelRangePruning"
+command="SetUseLevelRangePruning"
+label="Level Range Pruning"
 number_of_elements="1"
 default_values="0">
   <Hints>
