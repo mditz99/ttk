@@ -77,6 +77,9 @@ namespace ttk {
     SimplexId getTriangleLocalIdInternal(const SimplexId gtid) const override;
 
     int getVertexRankInternal(const SimplexId lvid) const override;
+    int getEdgeRankInternal(const SimplexId lvid) const override;
+    int getTriangleRankInternal(const SimplexId lvid) const override;
+
 #endif
   protected:
     std::array<SimplexId, 3> dimensions_; // dimensions
@@ -85,16 +88,20 @@ namespace ttk {
     float spacing_[3]; //
 
     virtual void vertexToPosition2d(const SimplexId vertex,
-                                    SimplexId p[2]) const = 0;
-    virtual void vertexToPosition(const SimplexId vertex,
-                                  SimplexId p[3]) const = 0;
+                                    SimplexId p[2]) const
+      = 0;
+    virtual void vertexToPosition(const SimplexId vertex, SimplexId p[3]) const
+      = 0;
     virtual void triangleToPosition2d(const SimplexId triangle,
-                                      SimplexId p[2]) const = 0;
+                                      SimplexId p[2]) const
+      = 0;
     virtual void triangleToPosition(const SimplexId triangle,
                                     const int k,
-                                    SimplexId p[3]) const = 0;
+                                    SimplexId p[3]) const
+      = 0;
     virtual void tetrahedronToPosition(const SimplexId tetrahedron,
-                                       SimplexId p[3]) const = 0;
+                                       SimplexId p[3]) const
+      = 0;
 
     SimplexId findEdgeFromVertices(const SimplexId v0,
                                    const SimplexId v1) const;

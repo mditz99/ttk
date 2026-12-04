@@ -3,6 +3,7 @@
 
 #include <vtkPointData.h>
 #include <vtkTexture.h>
+#include <vtkVersionMacros.h>
 
 #ifndef TTK_INSTALL_ASSETS_DIR
 #define TTK_INSTALL_ASSETS_DIR "."
@@ -92,7 +93,11 @@ int ttkUserInterfaceBase::exportScene(const string &fileName) const {
 
   vtkVRMLExporter *exporter = vtkVRMLExporter::New();
 
+#if VTK_VERSION_NUMBER >= VTK_VERSION_CHECK(9, 6, 1)
+  exporter->SetRenderWindow(renderWindow_);
+#else
   exporter->SetInput(renderWindow_);
+#endif
   exporter->SetFileName(fileName.data());
   exporter->Write();
 
@@ -189,7 +194,7 @@ int ttkUserInterfaceBase::run() {
 
   {
     stringstream msg;
-    msg << "[UserInterface] Initializing user interface..." << endl;
+    msg << "[UserInterface] Initializing user interface..." << std::endl;
     printMsg(msg.str());
   }
 
@@ -214,7 +219,7 @@ int ttkUserInterfaceBase::run() {
 
   {
     stringstream msg;
-    msg << "[ttkUserInterfaceBase] Running user interface!" << endl;
+    msg << "[ttkUserInterfaceBase] Running user interface!" << std::endl;
     printMsg(msg.str());
   }
 
@@ -241,7 +246,7 @@ int ttkUserInterfaceBase::switchOutput(const int &outputId) {
   } else {
     msg << "on";
   }
-  msg << endl;
+  msg << std::endl;
   printMsg(msg.str());
 
   visibleOutputs_[outputId] = !visibleOutputs_[outputId];
@@ -259,7 +264,7 @@ int ttkUserInterfaceBase::switchTransparency() {
   } else {
     msg << "on";
   }
-  msg << endl;
+  msg << std::endl;
   printMsg(msg.str());
 
   transparency_ = !transparency_;

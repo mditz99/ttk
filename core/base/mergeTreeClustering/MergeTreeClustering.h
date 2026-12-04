@@ -23,6 +23,12 @@
 ///
 /// \b Online \b examples: \n
 ///   - <a
+///   href="https://topology-tool-kit.github.io/examples/mergeTreeBarycenter_branchMapping/">Merge
+///   Tree Branch Mapping example</a> \n
+///   - <a
+///   href="https://topology-tool-kit.github.io/examples/mergeTreeBarycenter_pathMapping/">Merge
+///   Tree Path Mapping example</a> \n
+///   - <a
 ///   href="https://topology-tool-kit.github.io/examples/mergeTreeClustering/">Merge
 ///   Tree Clustering example</a> \n
 ///   - <a
@@ -282,7 +288,7 @@ namespace ttk {
 #ifdef TTK_ENABLE_OPENMP4
 #pragma omp parallel for schedule(dynamic)                     \
   shared(centroids, centroids2, oldCentroids_, oldCentroids2_) \
-    num_threads(this->threadNumber_) if(parallelize_)
+  num_threads(this->threadNumber_) if(parallelize_)
 #endif
         for(unsigned int i = 0; i < centroids.size(); ++i) {
           std::vector<std::tuple<ftm::idNode, ftm::idNode, double>> matching,
@@ -335,7 +341,7 @@ namespace ttk {
       for(unsigned int i = 0; i < trees.size(); ++i)
         identified[i] = (upperBound_[i] <= centroidScore[bestCentroid_[i]]);
 
-        // Step 3
+      // Step 3
 #ifdef TTK_ENABLE_OPENMP4
 #pragma omp parallel for schedule(dynamic) shared(centroids, centroids2) \
   num_threads(this->threadNumber_) if(parallelize_)

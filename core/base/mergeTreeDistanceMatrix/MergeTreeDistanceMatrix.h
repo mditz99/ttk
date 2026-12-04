@@ -30,6 +30,12 @@
 ///
 /// \b Online \b examples: \n
 ///   - <a
+///   href="https://topology-tool-kit.github.io/examples/mergeTreeBarycenter_branchMapping/">Merge
+///   Tree Branch Mapping example</a> \n
+///   - <a
+///   href="https://topology-tool-kit.github.io/examples/mergeTreeBarycenter_pathMapping/">Merge
+///   Tree Path Mapping example</a> \n
+///   - <a
 ///   href="https://topology-tool-kit.github.io/examples/mergeTreeClustering/">Merge
 ///   Tree Clustering example</a> \n
 ///   - <a
@@ -150,11 +156,6 @@ namespace ttk {
 #pragma omp task firstprivate(ind) UNTIED() shared(distanceMatrix, trees)
         {
 #endif
-          /*if(i % std::max(int(distanceMatrix.size() / 10), 1) == 0) {
-            std::stringstream stream;
-            stream << i << " / " << distanceMatrix.size();
-            printMsg(stream.str());
-          }*/
           unsigned int i = ind % distanceMatrix.size();
           unsigned int j = ind / distanceMatrix.size();
           if(i == j)

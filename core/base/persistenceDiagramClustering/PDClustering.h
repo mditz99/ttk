@@ -224,7 +224,7 @@ namespace ttk {
           }
         }
       }
-      // cout<<msg.str()<<endl;
+      // std::cout<<msg.str()<<std::endl;
     }
 
     inline void printOldClustering() {
@@ -240,6 +240,13 @@ namespace ttk {
         }
       }
       this->printMsg(msg.str());
+    }
+
+    inline void setUseCustomWeights(bool data) {
+      useCustomWeights_ = data;
+    }
+    inline void setCustomWeights(std::vector<double> *pdata) {
+      customWeights_ = pdata;
     }
 
   protected:
@@ -322,5 +329,8 @@ namespace ttk {
     std::vector<double> distanceToCentroid_{};
 
     int n_iterations_;
+
+    std::vector<double> *customWeights_{};
+    bool useCustomWeights_{false};
   };
 } // namespace ttk
