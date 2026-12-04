@@ -644,7 +644,7 @@ namespace ttk {
       idNode getParentSafe(idNode nodeId) const;
       
       // CBD
-      void getParentsDAG(idNode nodeId, std::vector<idNode> &res, bool aboveLevel = false, std::vector<int>* levels = nullptr);
+      void getParentsDAG(idNode nodeId, std::vector<idNode> &res, bool aboveLevel = false, std::vector<int>* levels = nullptr) const;
 
       void getChildren(idNode nodeId, std::vector<idNode> &res) const;
 
@@ -656,7 +656,7 @@ namespace ttk {
 
       int getRealNumberOfNodes() const;
 
-      int getRealNumberOfSuperArcs();
+      int getRealNumberOfSuperArcs() const;
 
       template <class dataType>
       idNode getMergedRootOrigin() const;
@@ -685,7 +685,7 @@ namespace ttk {
 
       void getAllNodeLevel(std::vector<int> &res, bool isDAG = false) const;
       
-      void getAllNodeLevelRanges(std::vector<std::tuple<int,int>> &res);
+      void getAllNodeLevelRanges(std::vector<std::tuple<int,int>> &res) const;
 
       void getLevelToNode(std::vector<std::vector<idNode>> &res) const;
 

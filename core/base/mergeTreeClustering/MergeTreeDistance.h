@@ -816,8 +816,8 @@ namespace ttk {
     }
     template <class dataType>
     dataType
-      computeDistance(ftm::FTMTree_MT *tree1,
-                      ftm::FTMTree_MT *tree2,
+      computeDistance(const ftm::FTMTree_MT *tree1,
+                      const ftm::FTMTree_MT *tree2,
                       std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>
                         &outputMatching,
                       std::vector<ftm::idNode> &dataMap1, 
@@ -1217,7 +1217,7 @@ namespace ttk {
 
     //If acceleration is enabled and distance does not keep subtrees, check if level ranges intersect if CBD, otherwise Wasserstein level check
     bool checkEntry(ftm::idNode nodeI,ftm::idNode nodeJ,
-                            ftm::FTMTree_MT *tree1, ftm::FTMTree_MT *tree2){
+                            const ftm::FTMTree_MT *tree1, const ftm::FTMTree_MT *tree2) const {
       if(keepSubtree_)
         return true;
       if (!completeBranchDecomposition_ or (useCBDThreshold_ && cbdThreshold_ == 0)) {
@@ -1527,7 +1527,7 @@ namespace ttk {
            treeChildDone, treeNodeDone) if(isTree1)
         {
 #endif
-        ftm::FTMTree_MT *treeT = (isTree1) ? tree1 : tree2;
+        const ftm::FTMTree_MT *treeT = (isTree1) ? tree1 : tree2;
         while(!taskQueue.empty()) {
           nodeT = taskQueue.front();
           /*

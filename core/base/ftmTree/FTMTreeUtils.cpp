@@ -114,7 +114,7 @@ namespace ttk {
     // (handling DAG with MergeTree class). If aboveLevel, only regard parents with decremented level.
     void FTMTree_MT::getParentsDAG(idNode nodeId,
                                  std::vector<idNode> &parents, 
-                                 bool aboveLevel, std::vector<int>* levels) {
+                                 bool aboveLevel, std::vector<int>* levels) const {
       parents.clear();
 
       int nodeLevel;
@@ -166,7 +166,7 @@ namespace ttk {
     }
 
     // This function expects that the instance is a DAG
-    int FTMTree_MT::getRealNumberOfSuperArcs(){
+    int FTMTree_MT::getRealNumberOfSuperArcs() const {
       std::vector<bool> NodeDone(this->getNumberOfNodes(), false);
       std::queue<idNode> queue;
       queue.emplace(this->getRoot());
@@ -328,7 +328,7 @@ namespace ttk {
       }
     }
 
-    void FTMTree_MT::getAllNodeLevelRanges(std::vector<std::tuple<int,int>> &allNodeLevel) {
+    void FTMTree_MT::getAllNodeLevelRanges(std::vector<std::tuple<int,int>> &allNodeLevel) const {
       allNodeLevel = std::vector<std::tuple<int,int>>(this->getNumberOfNodes(), std::make_tuple(INT_MAX,0));
       std::queue<std::tuple<idNode, int, int>> queue;
       queue.emplace(this->getRoot(), 0,0);
