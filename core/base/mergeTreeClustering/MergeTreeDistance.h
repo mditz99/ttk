@@ -145,17 +145,7 @@ namespace ttk {
       AssignmentMunkres<dataType> solverMunkres;
       AssignmentAuction<dataType> solverAuction;
 
-      int const nRows = costMatrix.size() - 1;
-      int const nCols = costMatrix[0].size() - 1;
-      int const max_dim = std::max(nRows, nCols);
-      int const min_dim = std::min(nRows, nCols);
-
-      int assignmentSolverID = assignmentSolverID_;
-      //if((min_dim <= 2 and max_dim <= 2) or (min_dim <= 1 and max_dim <= 6)){
-      //  assignmentSolverID = 1;
-      //  std::cout << "assignmentSolverID is set to 1 as: (min_dim <= 2 and max_dim <= 2): " <<(min_dim <= 2 and max_dim <= 2)<<"; (min_dim <= 1 and max_dim <= 6): " << (min_dim <= 1 and max_dim <= 6);
-      //}
-      switch(assignmentSolverID) {
+      switch(assignmentSolverID_) {
         case 1:
           solverExhaustive = AssignmentExhaustive<dataType>();
           assignmentSolver = &solverExhaustive;
@@ -494,6 +484,15 @@ namespace ttk {
       } else {
         // If one of the forest is empty we get back to equation 8 or 10
         forestTable[i][j] = (children1.size() == 0) ? forestTable[0][j] : forestTable[i][0];
+        // CBD: the backtracking needs the deleted subtrees to emit them
+        if(completeBranchDecomposition_ and postprocess_) {
+          std::vector<std::tuple<int, int>> backTrack;
+          for(ftm::idNode const c : children1)
+            backTrack.emplace_back(c + 1, 0);
+          for(ftm::idNode const c : children2)
+            backTrack.emplace_back(0, c + 1);
+          forestBackTable[i][j] = backTrack;
+        }
       }
     }
 
@@ -788,11 +787,9 @@ namespace ttk {
               backQueue.emplace(tupleI, tupleJ, useTreeTable, false);
               //std::cout << "---- in not useTreetable emplaced: " << tupleI <<", " <<tupleJ << " with useTreeTable " << useTreeTable << "\n";
             } else if (completeBranchDecomposition_) {
-              outputMatching.emplace_back(tupleI == 0? deletionIDTree1 : tupleI, 
-                                          tupleJ == 0? deletionIDTree2 : tupleJ, 
-                                          0);
+              // Deleted subtree: its entries are added when processed
               backQueue.emplace(tupleI, tupleJ, false, true);
-            } 
+            }
           }
         }
       }
@@ -956,18 +953,15 @@ namespace ttk {
         verifyMergeTreeStructure<dataType>(tree2);
       }
 
-      ftm::MergeTree<dataType> preprocessedMT1_copy;
-      ftm::MergeTree<dataType> preprocessedMT2_copy;
-
       // This is only entered with MergeTreeClustering
       if(preprocess_) {
         treesNodeCorr_.resize(2);
         preprocessingPipeline<dataType>(
           mTree1Int, epsilonTree1_, epsilon2Tree1_, epsilon3Tree1_,
-          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[0], preprocessedMT1_copy, true, false);
+          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[0], true, false);
         preprocessingPipeline<dataType>(
           mTree2Int, epsilonTree2_, epsilon2Tree2_, epsilon3Tree2_,
-          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[1], preprocessedMT2_copy,true, false);
+          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[1], true, false);
       }
       tree1 = &(mTree1Int.tree);
       tree2 = &(mTree2Int.tree);

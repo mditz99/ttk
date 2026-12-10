@@ -1344,11 +1344,9 @@ namespace ttk {
                                bool cleanTreeT,
                                double persistenceThreshold,
                                std::vector<int> &nodeCorr,
-                               ftm::MergeTree<dataType> &preprocessedMT,
                                bool deleteInconsistentNodes = true,
                                bool removeMergedSaddles = false,
-                               int treeIdx = -1
-                              ) {
+                               int treeIdx = -1) {
       
       Timer t_proc;
       std::stringstream ss;
@@ -1418,9 +1416,6 @@ namespace ttk {
         }
       
       if(completeBranchDecomposition_){
-        
-        preprocessedMT = ftm::copyMergeTree(mTree);
-        
         // nodeCorr: CBD node -> input tree node
         std::vector<ftm::idNode> cbdNodeCorr;
         mTree = *computeCompleteBranchDecomposition<dataType>(&mTree, cbdNodeCorr);
@@ -1524,7 +1519,7 @@ namespace ttk {
     }
 
     
-    //No persistenceThreshold and PreprocessSave
+    // No persistenceThreshold
     template <class dataType>
     void preprocessingPipeline(ftm::MergeTree<dataType> &mTree,
                                double epsilonTree,
@@ -1536,52 +1531,11 @@ namespace ttk {
                                std::vector<int> &nodeCorr,
                                bool deleteInconsistentNodes = true,
                                bool removeMergedSaddles = false,
-                               int treeIdx = -1
-                                ) {
-      ftm::MergeTree<dataType> dummyTree;
+                               int treeIdx = -1) {
       preprocessingPipeline<dataType>(
         mTree, epsilonTree, epsilon2Tree, epsilon3Tree, branchDecompositionT,
-        useMinMaxPairT, cleanTreeT, persistenceThreshold_, nodeCorr, dummyTree,
+        useMinMaxPairT, cleanTreeT, persistenceThreshold_, nodeCorr,
         deleteInconsistentNodes, removeMergedSaddles, treeIdx);
-    }
-
-    //No persistenceThreshold
-    template <class dataType>
-    void preprocessingPipeline(ftm::MergeTree<dataType> &mTree,
-                              double epsilonTree,
-                              double epsilon2Tree,
-                              double epsilon3Tree,
-                              bool branchDecompositionT,
-                              bool useMinMaxPairT,
-                              bool cleanTreeT,
-                              std::vector<int> &nodeCorr,        // No double before this!
-                              ftm::MergeTree<dataType> &preprocessedMT,
-                              bool deleteInconsistentNodes = true,
-                              bool removeMergedSaddles = false) {
-        preprocessingPipeline<dataType>(
-            mTree, epsilonTree, epsilon2Tree, epsilon3Tree, branchDecompositionT,
-            useMinMaxPairT, cleanTreeT, this->persistenceThreshold_, nodeCorr, preprocessedMT,
-            deleteInconsistentNodes, removeMergedSaddles);
-    }
-
-    //No PreprocessSave
-    template <class dataType>
-    void preprocessingPipeline(ftm::MergeTree<dataType> &mTree,
-                              double epsilonTree,
-                              double epsilon2Tree,
-                              double epsilon3Tree,
-                              bool branchDecompositionT,
-                              bool useMinMaxPairT,
-                              bool cleanTreeT,
-                              double persistenceThreshold,
-                              std::vector<int> &nodeCorr,        
-                              bool deleteInconsistentNodes = true,
-                              bool removeMergedSaddles = false) {
-        ftm::MergeTree<dataType> dummy;
-        preprocessingPipeline<dataType>(
-            mTree, epsilonTree, epsilon2Tree, epsilon3Tree, branchDecompositionT,
-            useMinMaxPairT, cleanTreeT, persistenceThreshold, nodeCorr, dummy,
-            deleteInconsistentNodes, removeMergedSaddles);
     }
 
     void reverseNodeCorr(ftm::FTMTree_MT *tree, std::vector<int> &nodeCorr) {
@@ -2017,7 +1971,10 @@ namespace ttk {
       //    subtree node, their children move up to it
       std::vector<bool> isDummy(numNodesCBD, false);
       for(ftm::idNode id = 0; id < numNodesCBD; ++id) {
-        if(not isMatched[id] or tree->getNode(id)->getIsSubtree())
+        // A branch without parent (subtree not in the BDT) can only come
+        // from an invalid matching; getParent would read a missing arc
+        if(not isMatched[id] or tree->getNode(id)->getIsSubtree()
+           or tree->isRoot(id))
           continue;
         ftm::idNode const parent = tree->getParent(id);
         tree->deleteNode(id);
@@ -2043,39 +2000,6 @@ namespace ttk {
         if(cleanCorr[id] >= 0)
           bdtNodeCorr[cleanCorr[id]] = nodeCorr[id];
       nodeCorr = std::move(bdtNodeCorr);
-    }
-
-    //Not fully implemented. Instead of converting, we use saved MT from preprocessing for now.
-    template <class dataType>
-    ftm::MergeTree<dataType> cbdToMergeTree( ftm::FTMTree_MT *CBD1,
-                                                    ftm::FTMTree_MT *CBD2,
-                                                    const std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>  &outputMatching,
-                                                    const std::vector<ftm::idNode> &nodeCorr1,
-                                                    const std::vector<ftm::idNode> &nodeCorr2
-                                                    ) {
-      //Matching corresponds to a subtree in the CBD, may not be full BDT        
-      const size_t numNodesCBD1 = nodeCorr1.size();
-      const size_t numNodesCBD2 = nodeCorr2.size();
-      std::vector<ftm::idNode> matchingBDT1(outputMatching.size());
-      std::transform(outputMatching.begin(), outputMatching.end(), matchingBDT1.begin(),[](const auto &m) {
-          return std::get<0>(m);
-        }
-      );
-      matchingBDT1.erase(std::remove_if(matchingBDT1.begin(), matchingBDT1.end(), [numNodesCBD1](ftm::idNode id){return id >= numNodesCBD1;}),
-                         matchingBDT1.end());
-      size_t mT1Size = matchingBDT1.size(); // Branch consists of unique end points (*2), matching includes subtree nodes (/2)
-
-      std::vector<ftm::idNode> matchingBDT2(outputMatching.size());
-      std::transform(outputMatching.begin(), outputMatching.end(), matchingBDT2.begin(),[](const auto &m) {
-          return std::get<1>(m);
-        }
-      );
-      matchingBDT2.erase(std::remove_if(matchingBDT2.begin(), matchingBDT2.end(), [numNodesCBD2](ftm::idNode id){return id >= numNodesCBD2;}),
-                         matchingBDT2.end());
-
-      ftm::MergeTree<dataType> mT1 = ttk::ftm::createEmptyMergeTree<dataType>(mT1Size);
-      return mT1;
-
     }
 
     // ------------------------------------------------------------------------

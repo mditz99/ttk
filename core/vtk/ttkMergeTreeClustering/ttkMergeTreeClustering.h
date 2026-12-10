@@ -384,19 +384,16 @@ public:
   }
   vtkGetMacro(ParallelFor, bool);
 
-  void SetUseCBDThreshold(bool b) {
-    UseCBDThreshold = b;
+  // 0: none (full CBD), 1: global threshold, 2: local threshold
+  void SetCBDThresholding(int mode) {
+    UseCBDThreshold = (mode != 0);
+    GlobalCBDThreshold = (mode == 1);
     Modified();
     resetDataVisualization();
   }
-  vtkGetMacro(UseCBDThreshold, bool);
-
-  void SetGlobalCBDThreshold(bool b) {
-    GlobalCBDThreshold = b;
-    Modified();
-    resetDataVisualization();
+  int GetCBDThresholding() {
+    return UseCBDThreshold ? (GlobalCBDThreshold ? 1 : 2) : 0;
   }
-  vtkGetMacro(GlobalCBDThreshold, bool);
 
   void SetCBDThreshold(double b) {
     CBDThreshold = b;

@@ -125,59 +125,57 @@ default_values="0">
 <IntVectorProperty
 name="UseMostImportantPairs"
 command="SetUseMostImportantPairs"
-label="Use most important pairs field"
+label="Use Most Important Pairs"
 number_of_elements="1"
-default_values="0">
-<BooleanDomain name="bool"/>
-</IntVectorProperty> 
-
-<IntVectorProperty
-                name="NumberOfMostImportantPairs"
-                label="Number Of Most Important Pairs"
-                command="SetNumberOfMostImportantPairs"
-                number_of_elements="1"
-                default_values="0"
-                panel_visibility="advanced">
-                  <Hints>
-                  <PropertyWidgetDecorator type="GenericDecorator"
-                                           mode="visibility"
-                                           property="UseMostImportantPairsField"
-                                           value="1" />
-                  </Hints>
-                  <Documentation>
-                  </Documentation>
-
+default_values="0"
+panel_visibility="advanced">
+  <Documentation>
+    Keep only the most important persistence pairs of each input tree.
+  </Documentation>
+  <BooleanDomain name="bool"/>
 </IntVectorProperty>
 
 <IntVectorProperty
-name="UseCBDThreshold"
-command="SetUseCBDThreshold"
-label="Use CBD Threshold"
+name="NumberOfMostImportantPairs"
+command="SetNumberOfMostImportantPairs"
+label="Number Of Most Important Pairs"
 number_of_elements="1"
-default_values="1">
+default_values="0"
+panel_visibility="advanced">
   <Hints>
   <PropertyWidgetDecorator type="GenericDecorator"
                            mode="visibility"
-                           property="Backend"
-                           value="5" />
+                           property="UseMostImportantPairs"
+                           value="1" />
   </Hints>
-  <BooleanDomain name="bool"/>
-</IntVectorProperty> 
+  <Documentation>
+    Number of most important persistence pairs kept in each input tree.
+  </Documentation>
+</IntVectorProperty>
 
 <IntVectorProperty
-name="GlobalCBDThreshold"
-command="SetGlobalCBDThreshold"
-label="Global CBD Threshold"
+name="CBDThresholding"
+command="SetCBDThresholding"
+label="CBD Thresholding"
 number_of_elements="1"
 default_values="1">
+<EnumerationDomain name="enum">
+    <Entry value="0" text="None"/>
+    <Entry value="1" text="Global"/>
+    <Entry value="2" text="Local"/>
+</EnumerationDomain>
   <Hints>
   <PropertyWidgetDecorator type="GenericDecorator"
                            mode="visibility"
                            property="Backend"
                            value="5" />
   </Hints>
-  <BooleanDomain name="bool"/>
-</IntVectorProperty> 
+  <Documentation>
+    Thresholding of the branch choices of the complete branch decomposition
+    (CBD). None keeps the full CBD, Global keeps the most important choices
+    over the whole CBD and Local keeps the same number of choices per subtree.
+  </Documentation>
+</IntVectorProperty>
 
 <DoubleVectorProperty
 name="CBDThreshold"
@@ -186,23 +184,35 @@ label="CBD Threshold (%)"
 number_of_elements="1"
 default_values="5">
   <Hints>
-  <PropertyWidgetDecorator type="GenericDecorator"
-                           mode="visibility"
-                           property="Backend"
-                           value="5" />
+  <PropertyWidgetDecorator type="CompositeDecorator">
+    <Expression type="and">
+      <PropertyWidgetDecorator type="GenericDecorator"
+                               mode="visibility"
+                               property="Backend"
+                               value="5" />
+      <PropertyWidgetDecorator type="GenericDecorator"
+                               mode="visibility"
+                               property="CBDThresholding"
+                               value="0"
+                               inverse="1" />
+    </Expression>
+  </PropertyWidgetDecorator>
   </Hints>
   <Documentation>
-    Threshold to consider to prune branch choices of CBD in percentage. 100 % would correspond to the full CBD, meanwhile 0% to Elder-Rule BDT (Wasserstein Distance). 
+    Percentage of branch choices kept by the CBD thresholding. 0 % corresponds to
+    the elder-rule branch decomposition (Wasserstein distance), 100 % to the
+    full CBD.
   </Documentation>
   <DoubleRangeDomain name="range" min="0" max="100" />
 </DoubleVectorProperty>
 
 <IntVectorProperty
-name="UseLevelRangePruning"
+name="LevelRangePruning"
 command="SetUseLevelRangePruning"
-label="Use Level Range Pruning"
+label="Level Range Pruning"
 number_of_elements="1"
-default_values="0">
+default_values="0"
+panel_visibility="advanced">
   <Hints>
   <PropertyWidgetDecorator type="GenericDecorator"
                            mode="visibility"
@@ -210,41 +220,49 @@ default_values="0">
                            value="5" />
   </Hints>
   <Documentation>
-    Compute Dynamic Table Entry only if the ranges of the corresponding nodes intersect.
+    Skip the dynamic programming entries whose node level ranges do not
+    intersect.
   </Documentation>
   <BooleanDomain name="bool"/>
-</IntVectorProperty> 
+</IntVectorProperty>
+
+<IntVectorProperty
+name="ParallelCBDConstruction"
+command="SetParallelFor"
+label="Parallel CBD Construction"
+number_of_elements="1"
+default_values="0"
+panel_visibility="advanced">
+  <Hints>
+  <PropertyWidgetDecorator type="GenericDecorator"
+                           mode="visibility"
+                           property="Backend"
+                           value="5" />
+  </Hints>
+  <Documentation>
+    Build the complete branch decomposition of the subtrees in parallel.
+  </Documentation>
+  <BooleanDomain name="bool"/>
+</IntVectorProperty>
 
 <IntVectorProperty
 name="StatsTest"
 command="SetStatsTest"
 label="StatsTest"
 number_of_elements="1"
-default_values="0">
+default_values="0"
+panel_visibility="advanced">
   <Hints>
   <PropertyWidgetDecorator type="GenericDecorator"
                            mode="visibility"
                            property="Backend"
                            value="5" />
   </Hints>
+  <Documentation>
+    Print statistics of the CBDs and of the distance computation.
+  </Documentation>
   <BooleanDomain name="bool"/>
-</IntVectorProperty> 
-
-<IntVectorProperty
-name="ParallelFor"
-command="SetParallelFor"
-label="ParallelFor"
-number_of_elements="1"
-default_values="0">
-  <Hints>
-  <PropertyWidgetDecorator type="GenericDecorator"
-                           mode="visibility"
-                           property="KeepSubtree"
-                           value="0" />
-  </Hints>
-  <BooleanDomain name="bool"/>
-</IntVectorProperty> 
-
+</IntVectorProperty>
 
 <IntVectorProperty
 name="AssignmentSolver"
@@ -270,4 +288,12 @@ default_values="0">
   <Property name="BranchMetric"/>
   <Property name="PathMetric"/>
   <Property name="AssignmentSolver"/>
+</PropertyGroup>
+
+<PropertyGroup panel_widget="Line" label="Complete Branch Decomposition">
+  <Property name="CBDThresholding"/>
+  <Property name="CBDThreshold"/>
+  <Property name="LevelRangePruning"/>
+  <Property name="ParallelCBDConstruction"/>
+  <Property name="StatsTest"/>
 </PropertyGroup>

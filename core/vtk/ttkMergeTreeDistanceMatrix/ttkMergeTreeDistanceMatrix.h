@@ -234,22 +234,15 @@ public:
     return parallelFor_;
   }
 
-  void SetUseCBDThreshold(bool b) {
-    useCBDThreshold_ = b;
+  // 0: none (full CBD), 1: global threshold, 2: local threshold
+  void SetCBDThresholding(int mode) {
+    useCBDThreshold_ = (mode != 0);
+    globalCBDThreshold_ = (mode == 1);
     Modified();
-  }
-  
-  bool GetUseCBDThreshold() {
-    return useCBDThreshold_;
   }
 
-  void SetGlobalCBDThreshold(bool b) {
-    globalCBDThreshold_ = b;
-    Modified();
-  }
-  
-  bool GetGlobalCBDThreshold() {
-    return globalCBDThreshold_;
+  int GetCBDThresholding() {
+    return useCBDThreshold_ ? (globalCBDThreshold_ ? 1 : 2) : 0;
   }
 
   void SetCBDThreshold(double d) {
