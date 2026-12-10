@@ -148,6 +148,7 @@ int ttkMergeTreeDistanceMatrix::run(
       baseModule_ = 2;
     } else if(Backend == 5){
       completeBranchDecomposition_ = true;
+      branchDecomposition_ = true; // the CBD is converted back to a BDT
       keepSubtree_ = false;
       parallelize_ = true;
       normalizedWasserstein_ = false;

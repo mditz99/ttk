@@ -340,9 +340,7 @@ namespace ttk {
       std::vector<std::vector<std::vector<std::tuple<int, int>>>>
         &forestBackTable,
       std::vector<ftm::idNode> &children1,
-      std::vector<ftm::idNode> &children2,
-      std::vector<ftm::idNode> &dataMap1, 
-      std::vector<ftm::idNode> &dataMap2) {
+      std::vector<ftm::idNode> &children2) {
 
       //In case of CBD computation and both subtree nodes, compute all choice pairs
       if (completeBranchDecomposition_ and (tree1->getNode(i-1)->getIsSubtree() and tree2->getNode(j-1)->getIsSubtree())){
@@ -808,20 +806,7 @@ namespace ttk {
       computeDistance(const ftm::FTMTree_MT *tree1,
                       const ftm::FTMTree_MT *tree2,
                       std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>
-                        &outputMatching
-                      ) {
-        std::vector<ftm::idNode> dataMap1; 
-        std::vector<ftm::idNode> dataMap2;
-        return computeDistance<dataType>(tree1,tree2,outputMatching,dataMap1,dataMap2);
-    }
-    template <class dataType>
-    dataType
-      computeDistance(const ftm::FTMTree_MT *tree1,
-                      const ftm::FTMTree_MT *tree2,
-                      std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>
-                        &outputMatching,
-                      std::vector<ftm::idNode> &dataMap1, 
-                      std::vector<ftm::idNode> &dataMap2) {
+                        &outputMatching) {
       // ---------------------
       // ----- Init dynamic programming tables
       // --------------------
@@ -858,7 +843,7 @@ namespace ttk {
       // --------------------
       Timer EDtime;
       computeEditDistance(tree1, tree2, treeTable, forestTable, treeBackTable,
-                          forestBackTable, nRows, nCols, dataMap1, dataMap2);
+                          forestBackTable, nRows, nCols);
       
       dataType distance = treeTable[indR][indC];
 
@@ -907,14 +892,12 @@ namespace ttk {
     dataType computeDistance(
       ftm::FTMTree_MT *tree1,
       ftm::FTMTree_MT *tree2,
-      std::vector<std::tuple<ftm::idNode, ftm::idNode>> &outputMatching,
-      std::vector<ftm::idNode> &dataMap1, 
-      std::vector<ftm::idNode> &dataMap2) {
+      std::vector<std::tuple<ftm::idNode, ftm::idNode>> &outputMatching) {
       std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>
         realOutputMatching;
       
       dataType res
-        = computeDistance<dataType>(tree1, tree2, realOutputMatching,dataMap1,dataMap2);
+        = computeDistance<dataType>(tree1, tree2, realOutputMatching);
       
       for(auto tup : realOutputMatching)
         outputMatching.emplace_back(std::get<0>(tup), std::get<1>(tup));
@@ -957,8 +940,6 @@ namespace ttk {
       // ---------------------
       // ----- Preprocessing
       // --------------------
-      std::vector<ftm::idNode> dataMap1; 
-      std::vector<ftm::idNode> dataMap2;
 
       ftm::MergeTree<dataType> mTree1Copy;
       ftm::MergeTree<dataType> mTree2Copy;
@@ -983,10 +964,10 @@ namespace ttk {
         treesNodeCorr_.resize(2);
         preprocessingPipeline<dataType>(
           mTree1Int, epsilonTree1_, epsilon2Tree1_, epsilon3Tree1_,
-          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[0], dataMap1, preprocessedMT1_copy, true, false);
+          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[0], preprocessedMT1_copy, true, false);
         preprocessingPipeline<dataType>(
           mTree2Int, epsilonTree2_, epsilon2Tree2_, epsilon3Tree2_,
-          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[1], dataMap2, preprocessedMT2_copy,true, false);
+          branchDecomposition_, useMinMaxPair_, cleanTree_, treesNodeCorr_[1], preprocessedMT2_copy,true, false);
       }
       tree1 = &(mTree1Int.tree);
       tree2 = &(mTree2Int.tree);
@@ -1053,24 +1034,30 @@ namespace ttk {
       // ----- Postprocessing
       // --------------------
       if(postprocess_) {
-        if (completeBranchDecomposition_) {
-          convertCompleteBranchDecompositionMatching<dataType>(outputMatching, dataMap1, dataMap2, 
-                                                            tree1, tree2,   //CBDs
-                                                            &(preprocessedMT1_copy.tree), &(preprocessedMT2_copy.tree)); //MergeTrees
-
-          mTree1Int = preprocessedMT1_copy;
-          mTree2Int = preprocessedMT2_copy;
-          
+        if(completeBranchDecomposition_) {
+          // CBD -> BDT (trees and matching in situ), then the usual
+          // branch decomposition postprocessing
+          cbdToBDTInSitu<dataType>(
+            mTree1Int, outputMatching, true, treesNodeCorr_[0]);
+          cbdToBDTInSitu<dataType>(
+            mTree2Int, outputMatching, false, treesNodeCorr_[1]);
           tree1 = &(mTree1Int.tree);
-          tree2 = &(mTree2Int.tree);  
-          
-        } else {
-          postprocessingPipeline<dataType>(tree1);
-          postprocessingPipeline<dataType>(tree2);
-          if(branchDecomposition_)
+          tree2 = &(mTree2Int.tree);
+
+          // Drop deletions (only needed to get the BDTs) and subtree nodes
+          outputMatching.erase(
+            std::remove_if(outputMatching.begin(), outputMatching.end(),
+                           [](const auto &m) {
+                             return std::get<0>(m) == ftm::nullNodes
+                                    or std::get<1>(m) == ftm::nullNodes;
+                           }),
+            outputMatching.end());
+        }
+        postprocessingPipeline<dataType>(tree1);
+        postprocessingPipeline<dataType>(tree2);
+        if(branchDecomposition_)
           convertBranchDecompositionMatching<dataType>(
             tree1, tree2, outputMatching);
-        }
       }
       if (cbdDebug_) {
         if (cbdDebug_) {
@@ -1136,9 +1123,7 @@ namespace ttk {
       std::vector<std::vector<std::vector<std::tuple<int, int>>>>
         &forestBackTable,
       int nRows,
-      int nCols,
-      std::vector<ftm::idNode> &dataMap1, 
-      std::vector<ftm::idNode> &dataMap2) {
+      int nCols) {
       
       Timer t_dyn;
       t_assignment_time_ = 0;
@@ -1165,7 +1150,7 @@ namespace ttk {
         */
         
         parallelEditDistance(tree1, tree2, treeTable, forestTable,
-                             treeBackTable, forestBackTable, nRows, nCols, dataMap1, dataMap2);
+                             treeBackTable, forestBackTable, nRows, nCols);
         
         if(statsTest_){
           
@@ -1299,10 +1284,8 @@ namespace ttk {
           std::vector<ftm::idNode> children2;
           tree2->getChildren(nodeJ, children2);
           // --- Forests distance
-          std::vector<ftm::idNode> dataMap1;
-          std::vector<ftm::idNode> dataMap2;
           computeForestsDistance(tree1, tree2, i, j, treeTable, forestTable,
-                                 forestBackTable, children1, children2, dataMap1, dataMap2);
+                                 forestBackTable, children1, children2);
 
           // --- Subtrees distance
           computeSubtreesDistance(tree1, tree2, i, j, nodeI, nodeJ, treeTable,
@@ -1326,9 +1309,7 @@ namespace ttk {
       std::vector<std::vector<std::vector<std::tuple<int, int>>>>
         &forestBackTable,
       int ttkNotUsed(nRows),
-      int ttkNotUsed(nCols),
-      std::vector<ftm::idNode> &dataMap1, 
-      std::vector<ftm::idNode> &dataMap2) {
+      int ttkNotUsed(nCols)) {
       std::vector<int> tree1NodeChildSize, tree2NodeChildSize;
       for(unsigned int i = 0; i < tree1->getNumberOfNodes(); ++i) {
         std::vector<ftm::idNode> children;
@@ -1368,7 +1349,7 @@ namespace ttk {
       parallelTreeDistance_v2(tree1, tree2, true, 0, tree1Leaves,
                               tree1NodeChildSize, tree2Leaves,
                               tree2NodeChildSize, treeTable, forestTable,
-                              treeBackTable, forestBackTable, dataMap1, dataMap2, true);
+                              treeBackTable, forestBackTable, true);
       //std::cout << "T1 -> T2: " << timeOfSteps.getElapsedTime() - sub << std::endl;
 
       /*
@@ -1405,8 +1386,6 @@ namespace ttk {
       std::vector<std::vector<std::tuple<int, int>>> &treeBackTable,
       std::vector<std::vector<std::vector<std::tuple<int, int>>>>
         &forestBackTable,
-      std::vector<ftm::idNode> &dataMap1, 
-      std::vector<ftm::idNode> &dataMap2,
       bool firstCall = false) {
       ftm::idNode const nodeT = -1;
       const ftm::FTMTree_MT *treeT = (isTree1) ? tree1 : tree2;
@@ -1429,13 +1408,13 @@ namespace ttk {
                                  tree1NodeChildSize, tree2Leaves,
                                  tree2NodeChildSize, treeTable, forestTable,
                                  treeBackTable, forestBackTable, firstCall,
-                                 nodeT, treeChildDone, treeNodeDone, treeQueue,dataMap1,dataMap2);
+                                 nodeT, treeChildDone, treeNodeDone, treeQueue);
       else
         parallelTreeDistanceTask(tree1, tree2, isTree1, i, tree1Leaves,
                                  tree1NodeChildSize, tree2Leaves,
                                  tree2NodeChildSize, treeTable, forestTable,
                                  treeBackTable, forestBackTable, nodeT,
-                                 treeChildDone, treeNodeDone, treeQueue,dataMap1,dataMap2);
+                                 treeChildDone, treeNodeDone, treeQueue);
 
       
     }
@@ -1460,9 +1439,7 @@ namespace ttk {
       ftm::idNode nodeT,
       std::vector<int> &treeChildDone,
       std::vector<bool> &treeNodeDone,
-      std::queue<ftm::idNode> &treeQueue,
-      std::vector<ftm::idNode> &dataMap1, 
-      std::vector<ftm::idNode> &dataMap2) {
+      std::queue<ftm::idNode> &treeQueue) {
 #ifdef TTK_ENABLE_OPENMP4
 #pragma omp parallel num_threads(this->threadNumber_) if(firstCall)
       {
@@ -1472,7 +1449,7 @@ namespace ttk {
                                  tree1NodeChildSize, tree2Leaves,
                                  tree2NodeChildSize, treeTable, forestTable,
                                  treeBackTable, forestBackTable, nodeT,
-                                 treeChildDone, treeNodeDone, treeQueue, dataMap1,dataMap2);
+                                 treeChildDone, treeNodeDone, treeQueue);
 #ifdef TTK_ENABLE_OPENMP4
       } // pragma omp parallel
 #endif
@@ -1499,9 +1476,7 @@ namespace ttk {
       ftm::idNode nodeT,
       std::vector<int> &treeChildDone,
       std::vector<bool> &treeNodeDone,
-      std::queue<ftm::idNode> &treeQueue,
-      std::vector<ftm::idNode> &dataMap1, 
-      std::vector<ftm::idNode> &dataMap2) {
+      std::queue<ftm::idNode> &treeQueue) {
       //std::cout << "Num threads: " <<omp_get_num_threads()<< std::endl;
       int nodePerTask = nodePerTask_;
       
@@ -1544,7 +1519,7 @@ namespace ttk {
             parallelTreeDistance_v2(
               tree1, tree2, false, t, tree1Leaves, tree1NodeChildSize,
               tree2Leaves, tree2NodeChildSize, treeTable, forestTable,
-              treeBackTable, forestBackTable, dataMap1,dataMap2,false);
+              treeBackTable, forestBackTable,false);
             //}else{
           } else if(checkEntry(nodeI,nodeT,tree1,tree2)){    
              
@@ -1559,7 +1534,7 @@ namespace ttk {
             // --- Forests distance
             
             computeForestsDistance(tree1, tree2, i, j, treeTable, forestTable,
-                                    forestBackTable, children1, children2, dataMap1,dataMap2);
+                                    forestBackTable, children1, children2);
 
             // --- Subtrees distance
             

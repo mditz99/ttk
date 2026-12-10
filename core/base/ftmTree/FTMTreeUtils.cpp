@@ -303,12 +303,8 @@ namespace ttk {
       return level;
     }
 
-    //In case of CBD, stores max level
-    void FTMTree_MT::getAllNodeLevel(std::vector<int> &allNodeLevel, bool isDAG) const{
-      if (isDAG)
-        allNodeLevel = std::vector<int>(this->getNumberOfNodes(), INT_MIN);
-      else
-        allNodeLevel = std::vector<int>(this->getNumberOfNodes());
+    void FTMTree_MT::getAllNodeLevel(std::vector<int> &allNodeLevel) const {
+      allNodeLevel = std::vector<int>(this->getNumberOfNodes());
       std::queue<std::tuple<idNode, int>> queue;
       queue.emplace(this->getRoot(), 0);
       while(!queue.empty()) {
@@ -316,11 +312,7 @@ namespace ttk {
         queue.pop();
         idNode const node = std::get<0>(tup);
         int const level = std::get<1>(tup);
-        if (isDAG)
-          allNodeLevel[node] = std::max(level,allNodeLevel[node]);
-        else
-          allNodeLevel[node] = level;
-        
+        allNodeLevel[node] = level;
         std::vector<idNode> children;
         this->getChildren(node, children);
         for(idNode const child : children)
@@ -328,22 +320,34 @@ namespace ttk {
       }
     }
 
+    // (min level, max level) of every node of a DAG: shortest and longest
+    // path from the root. A node is expanded once all its parents are done
+    // (topological order), so every node and arc is visited once.
     void FTMTree_MT::getAllNodeLevelRanges(std::vector<std::tuple<int,int>> &allNodeLevel) const {
-      allNodeLevel = std::vector<std::tuple<int,int>>(this->getNumberOfNodes(), std::make_tuple(INT_MAX,0));
-      std::queue<std::tuple<idNode, int, int>> queue;
-      queue.emplace(this->getRoot(), 0,0);
+      const idNode numNodes = this->getNumberOfNodes();
+      allNodeLevel = std::vector<std::tuple<int,int>>(numNodes, std::make_tuple(INT_MAX,0));
+      std::vector<idSuperArc> parentsLeft(numNodes);
+      for(idNode i = 0; i < numNodes; ++i)
+        parentsLeft[i] = this->getNode(i)->getNumberOfUpSuperArcs();
+
+      std::queue<idNode> queue;
+      const idNode root = this->getRoot();
+      allNodeLevel[root] = std::make_tuple(0, 0);
+      queue.emplace(root);
+      std::vector<idNode> children;
       while(!queue.empty()) {
-        auto tup = queue.front();
+        idNode const node = queue.front();
         queue.pop();
-        idNode const node = std::get<0>(tup);
-        std::tuple<int,int> nodeRange = allNodeLevel[node];
-        int const minlevel = std::min(std::get<1>(tup), std::get<0>(nodeRange));
-        int const maxlevel = std::max(std::get<2>(tup), std::get<1>(nodeRange));
-        allNodeLevel[node] = std::make_tuple(minlevel,maxlevel);
-        std::vector<idNode> children;
+        int const minLevel = std::get<0>(allNodeLevel[node]) + 1;
+        int const maxLevel = std::get<1>(allNodeLevel[node]) + 1;
         this->getChildren(node, children);
-        for(idNode const child : children)
-          queue.emplace(child, std::get<1>(tup)+1 , std::get<2>(tup) +1);
+        for(idNode const child : children) {
+          auto &childRange = allNodeLevel[child];
+          childRange = std::make_tuple(std::min(minLevel, std::get<0>(childRange)),
+                                       std::max(maxLevel, std::get<1>(childRange)));
+          if(--parentsLeft[child] == 0)
+            queue.emplace(child);
+        }
       }
     }
 

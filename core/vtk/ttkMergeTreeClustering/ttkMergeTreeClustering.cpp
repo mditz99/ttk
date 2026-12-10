@@ -273,7 +273,7 @@ int ttkMergeTreeClustering::runCompute(
       CompleteBranchDecomposition = true;
       KeepSubtree = false;
       NormalizedWasserstein = false;
-      BranchDecomposition = false;
+      BranchDecomposition = true; // the CBD is converted back to a BDT
   } 
   if(IsPersistenceDiagram) {
     BranchDecomposition = true;
@@ -341,23 +341,7 @@ int ttkMergeTreeClustering::runCompute(
       distance = mergeTreeDistance.execute<dataType>(
         intermediateMTrees[0], intermediateMTrees[1], outputMatching);
       
-      if (CompleteBranchDecomposition) {
-        std::vector<ttk::SimplexId> nodeCorr1(
-        intermediateTrees[0]->getNumberOfNodes());
-        std::vector<ttk::SimplexId> nodeCorr2(
-          intermediateTrees[1]->getNumberOfNodes());
-        
-        for(unsigned int i = 0; i < nodeCorr1.size(); i++)
-          nodeCorr1[i] = i;
-        for(unsigned int i = 0; i < nodeCorr2.size(); i++)
-          nodeCorr2[i] = i;
-        trees1NodeCorrMesh.clear();
-        trees1NodeCorrMesh.push_back(nodeCorr1);
-        trees1NodeCorrMesh.push_back(nodeCorr2);
-
-      } else{
-        trees1NodeCorrMesh = mergeTreeDistance.getTreesNodeCorr();
-      }
+      trees1NodeCorrMesh = mergeTreeDistance.getTreesNodeCorr();
 
       finalDistances = std::vector<double>{distance};
     } else if(baseModule == 1) {

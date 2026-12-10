@@ -683,7 +683,7 @@ namespace ttk {
 
       int getNodeLevel(idNode nodeId) const;
 
-      void getAllNodeLevel(std::vector<int> &res, bool isDAG = false) const;
+      void getAllNodeLevel(std::vector<int> &res) const;
       
       void getAllNodeLevelRanges(std::vector<std::tuple<int,int>> &res) const;
 

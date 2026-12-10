@@ -207,6 +207,8 @@ namespace ttk {
     }
 
     // Remove unused nodes
+    // cleanMergeTree creates a new MergeTree instance. 
+    // If you added new attributes to the class (or something like node), here is a reminder that you need to call a setter in cleanMergeTree.
     template <class dataType>
     MergeTree<dataType> cleanMergeTree(ftm::FTMTree_MT *tree,
                                        std::vector<int> &nodeCorr,

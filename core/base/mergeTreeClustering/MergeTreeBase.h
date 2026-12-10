@@ -583,164 +583,162 @@ namespace ttk {
       }
     }
 
-    template <class dataType> 
-    std::vector<char> globalThresholdingCBD(std::shared_ptr<ftm::MergeTree<dataType>> &CBD, std::vector<ftm::idNode> &dataMap, int additionalChoices, ftm::MergeTree<dataType>* inputMTptr){
+    // WBD with CBDs function
+    // Global thresholding: a child of a subtree node is kept if its persistence is among the (additionalChoices + 1) highest leaf
+    // persistences of the input tree. The most persistent child of every subtree node is always kept and set as its origin. A child shared by
+    // several subtree nodes stays if at least one of them keeps it.
+    template <class dataType>
+    std::vector<char> globalThresholdingCBD(
+      std::shared_ptr<ftm::MergeTree<dataType>> &CBD,
+      std::vector<ftm::idNode> &nodeCorr,
+      int additionalChoices,
+      ftm::MergeTree<dataType> *inputMTptr) {
       unsigned int numNodes = CBD->tree.getNumberOfNodes();
+
+      // Global persistence threshold from the input tree's leaves
       std::vector<ftm::idNode> leaves;
       inputMTptr->tree.getLeavesFromTree(leaves);
-      int numLeaves = leaves.size();
-      std::vector<dataType> leavesValues(numLeaves);
+      std::vector<dataType> leavesValues(leaves.size());
+      std::transform(leaves.begin(), leaves.end(), leavesValues.begin(),
+                     [&inputMTptr](ftm::idNode id) {
+                       return inputMTptr->tree.template getNodePersistence<
+                         dataType>(id);
+                     });
+      dataType lastRankedVal = std::numeric_limits<dataType>::max();
+      if(additionalChoices > 0
+         and static_cast<size_t>(additionalChoices) < leavesValues.size()) {
+        std::nth_element(leavesValues.begin(),
+                         leavesValues.begin() + additionalChoices,
+                         leavesValues.end(), std::greater<dataType>{});
+        lastRankedVal = leavesValues[additionalChoices];
+      } else if(additionalChoices > 0) {
+        lastRankedVal = std::numeric_limits<dataType>::lowest();
+      }
 
-      std::transform(
-        leaves.begin(), 
-        leaves.end(), 
-        leavesValues.begin(),
-        [&inputMTptr](int id) {
-          return inputMTptr->tree.template getNodePersistence<dataType>(id);
-        }
-      );
-
-      std::partial_sort(leavesValues.begin(), leavesValues.begin() + additionalChoices + 1, leavesValues.end(), std::greater<dataType>{});
-      //std::sort(
-      //  leavesValues.begin(),
-      //  leavesValues.end(),
-      //  std::greater<dataType>{}
-      //);
-
-      //std::cout << "Leaves: \n";
-      //for (unsigned int i = 0; i < numLeaves; ++i){
-      //  std::cout << "(" << leaves[i] <<", "  << leavesValues[i] << "); ";
-      //}
-
-      //leavesValues.erase( std::unique( leavesValues.begin(), leavesValues.end() ), leavesValues.end() );
-      //Top additionalChoices entries, duplicates irrelevant; additionalChoices-th entry might be wrong
-      dataType lastRankedVal = additionalChoices > 0 ? leavesValues[additionalChoices] : std::numeric_limits<dataType>::max();
-
-      //std::cout << "lastRankedVal: " << lastRankedVal << "\n";
-       
-      std::vector<char> stay(numNodes, true);
-
-      
       std::vector<ftm::idNode> subtrees;
-      std::vector<ftm::idNode> branches;
-      for (unsigned int i = 0; i < numNodes; ++i) {
-        if (CBD->tree.getNode(i)->getIsSubtree()) {
+      for(unsigned int i = 0; i < numNodes; ++i) {
+        if(CBD->tree.getNode(i)->getIsSubtree())
           subtrees.push_back(i);
-        } 
       }
-      
-      /*
-      #pragma omp parallel for schedule(dynamic, 64)
-      for (ftm::idNode i : subtrees) {
-        std::vector<ftm::idNode> iChildren;
+
+      // Per subtree node: the children it keeps (computed independently)
+      std::vector<std::vector<ftm::idNode>> kept(subtrees.size());
+      std::vector<std::vector<ftm::idNode>> allChildren(subtrees.size());
+
+#ifdef TTK_ENABLE_OPENMP
+#pragma omp parallel for schedule(dynamic, 64)
+#endif
+      for(size_t s = 0; s < subtrees.size(); ++s) {
+        ftm::idNode const i = subtrees[s];
+        std::vector<ftm::idNode> &iChildren = allChildren[s];
         CBD->tree.getChildren(i, iChildren);
-      
-        int numChildren = iChildren.size();
-        std::vector<std::pair<ftm::idNode, dataType>> iValues(numChildren);
-        
-        std::transform(
-          iChildren.begin(), 
-          iChildren.end(),
-          iValues.begin(),
-          [&dataMap,&inputMTptr](int id) {
-            return std::make_pair(id, inputMTptr->tree.template getNodePersistence<dataType>(dataMap[id]));
-          }
-        );
+        if(iChildren.empty())
+          continue;
 
-        unsigned int maxChoices = std::min(numChildren, (additionalChoices+1));
-
-        std::partial_sort(iValues.begin(), iValues.begin() + maxChoices , iValues.end(), [](auto &left, auto &right) {
-          return left.second > right.second;
-        });
-        
-        for (int j = numChildren-1; j >= 0; --j) {
-          if (iValues[j].second >= lastRankedVal) break;
-          stay[iValues[j].first] = false;
-        }
-        stay[iValues[0].first] = true;
-        CBD->tree.getNode(i)->setOrigin(iValues[0].first);
-        //std::cout << i << " 's Origin is set to " << iValues[0].first << " \n";
-      }
-      */
-
-      #pragma omp parallel for schedule(dynamic, 64)
-      for (ftm::idNode i : subtrees) {
-        std::vector<ftm::idNode> iChildren;
-        CBD->tree.getChildren(i, iChildren);
-      
-        int numChildren = iChildren.size();
-        //if (numChildren == 0) continue;
-
-        ftm::idNode bestChildId = iChildren[0];
-        dataType maxPers = inputMTptr->tree.template getNodePersistence<dataType>(dataMap[iChildren[0]]);
-
-        // Evaluate each child against lastRankedVal and track the best one
-        for (int j = 0; j < numChildren; ++j) {
-          ftm::idNode childId = iChildren[j];
-          dataType pers = inputMTptr->tree.template getNodePersistence<dataType>(dataMap[childId]);
-
-          if (pers > maxPers) {
+        ftm::idNode bestChild = iChildren[0];
+        dataType maxPers = std::numeric_limits<dataType>::lowest();
+        for(ftm::idNode const c : iChildren) {
+          dataType const pers
+            = inputMTptr->tree.template getNodePersistence<dataType>(
+              nodeCorr[c]);
+          if(pers > maxPers) {
             maxPers = pers;
-            bestChildId = childId;
+            bestChild = c;
           }
-
-          // Stay if it meets or exceeds the global threshold
-          stay[childId] = (pers >= lastRankedVal);
+          if(pers >= lastRankedVal)
+            kept[s].push_back(c);
         }
+        if(maxPers < lastRankedVal)
+          kept[s].push_back(bestChild);
 
-        // The best child always stays, regardless of lastRankedVal, and is set as origin
-        stay[bestChildId] = true;
-        CBD->tree.getNode(i)->setOrigin(bestChildId);
+        CBD->tree.getNode(i)->setOrigin(bestChild);
       }
+
+      // Children of subtree nodes are dropped unless some parent keeps them
+      std::vector<char> stay(numNodes, true);
+      for(const auto &iChildren : allChildren)
+        for(ftm::idNode const c : iChildren)
+          stay[c] = false;
+      for(const auto &k : kept)
+        for(ftm::idNode const c : k)
+          stay[c] = true;
 
       return stay;
     }
     
-    template <class dataType> 
-    std::vector<char> localThresholdingCBD(std::shared_ptr<ftm::MergeTree<dataType>> &CBD, std::vector<ftm::idNode> &dataMap, int additionalChoices, ftm::MergeTree<dataType>* inputMTptr){
-    unsigned int numNodes = CBD->tree.getNumberOfNodes();
-    std::vector<ftm::idNode> subtrees;
-    for (unsigned int i = 0; i < numNodes; ++i) {
-      if (CBD->tree.getNode(i)->getIsSubtree()) {
-        subtrees.push_back(i);
+    // WBD with CBDs function
+    // Local thresholding: every subtree node keeps its most persistent child
+    // (set as its origin) plus the next `additionalChoices` most persistent
+    // children. A child shared by several subtree nodes stays if at least one
+    // of them keeps it.
+    template <class dataType>
+    std::vector<char> localThresholdingCBD(
+      std::shared_ptr<ftm::MergeTree<dataType>> &CBD,
+      std::vector<ftm::idNode> &nodeCorr,
+      int additionalChoices,
+      ftm::MergeTree<dataType> *inputMTptr) {
+      unsigned int numNodes = CBD->tree.getNumberOfNodes();
+      std::vector<ftm::idNode> subtrees;
+      for(unsigned int i = 0; i < numNodes; ++i) {
+        if(CBD->tree.getNode(i)->getIsSubtree())
+          subtrees.push_back(i);
       }
-    }
-    std::vector<char> stay(numNodes, true);
-    //#pragma omp parallel for schedule(dynamic, 64)
-    for (ftm::idNode i : subtrees) {
-      std::vector<ftm::idNode> iChildren;
-      CBD->tree.getChildren(i, iChildren);
-    
-      size_t numChildren = iChildren.size();
-      std::vector<std::pair<ftm::idNode, dataType>> iValues(numChildren);
-      
-      std::transform(
-        iChildren.begin(), 
-        iChildren.end(),
-        iValues.begin(),
-        [&dataMap,&inputMTptr](int id) {
-          return std::make_pair(id, inputMTptr->tree.template getNodePersistence<dataType>(dataMap[id]));
-        }
-      );
+      const size_t keepPerNode
+        = static_cast<size_t>(std::max(additionalChoices, 0)) + 1;
 
-      std::sort(iValues.begin(), iValues.end(), [](auto &left, auto &right) {
-        return left.second > right.second;
-      });
+      // Per subtree node: the children it keeps (computed independently)
+      std::vector<std::vector<ftm::idNode>> kept(subtrees.size());
+      std::vector<std::vector<ftm::idNode>> allChildren(subtrees.size());
 
+#ifdef TTK_ENABLE_OPENMP
+#pragma omp parallel for schedule(dynamic, 64)
+#endif
+      for(size_t s = 0; s < subtrees.size(); ++s) {
+        ftm::idNode const i = subtrees[s];
+        std::vector<ftm::idNode> &iChildren = allChildren[s];
+        CBD->tree.getChildren(i, iChildren);
+        if(iChildren.empty())
+          continue;
 
-      for (unsigned int j = additionalChoices; j < numChildren; ++j) {
-        stay[iValues[j].first] = false;
+        std::vector<std::pair<ftm::idNode, dataType>> iValues;
+        iValues.reserve(iChildren.size());
+        for(ftm::idNode const c : iChildren)
+          iValues.emplace_back(
+            c, inputMTptr->tree.template getNodePersistence<dataType>(
+                 nodeCorr[c]));
+
+        // Stable: among equal persistence, the first child wins (same
+        // tie-breaking as globalThresholdingCBD)
+        std::stable_sort(iValues.begin(), iValues.end(),
+                         [](const auto &left, const auto &right) {
+                           return left.second > right.second;
+                         });
+
+        const size_t numKept = std::min(keepPerNode, iValues.size());
+        kept[s].reserve(numKept);
+        for(size_t j = 0; j < numKept; ++j)
+          kept[s].push_back(iValues[j].first);
+
+        CBD->tree.getNode(i)->setOrigin(iValues[0].first);
       }
-      stay[iValues[0].first] = true;
-    }
-    return stay;
+
+      // Children of subtree nodes are dropped unless some parent keeps them
+      std::vector<char> stay(numNodes, true);
+      for(const auto &iChildren : allChildren)
+        for(ftm::idNode const c : iChildren)
+          stay[c] = false;
+      for(const auto &k : kept)
+        for(ftm::idNode const c : k)
+          stay[c] = true;
+
+      return stay;
     }
 
     template <class dataType> 
-    std::shared_ptr<ftm::MergeTree<dataType>> transformToThresholdCBD(std::shared_ptr<ftm::MergeTree<dataType>> &CBD, std::vector<ftm::idNode> &dataMap, int additionalChoices,ftm::MergeTree<dataType>* inputMTptr){
+    std::shared_ptr<ftm::MergeTree<dataType>> transformToThresholdCBD(std::shared_ptr<ftm::MergeTree<dataType>> &CBD, std::vector<ftm::idNode> &nodeCorr, int additionalChoices,ftm::MergeTree<dataType>* inputMTptr){
       unsigned int numNodes = CBD->tree.getNumberOfNodes();   
       
-      std::vector<char> stay = globalCBDThreshold_ ? globalThresholdingCBD(CBD,dataMap, additionalChoices,inputMTptr) : localThresholdingCBD(CBD, dataMap, additionalChoices, inputMTptr);
+      std::vector<char> stay = globalCBDThreshold_ ? globalThresholdingCBD(CBD,nodeCorr, additionalChoices,inputMTptr) : localThresholdingCBD(CBD, nodeCorr, additionalChoices, inputMTptr);
       //Consequence deletes
       std::vector<char> reachable(numNodes, 0);
       reachable[0] = 1;  // root
@@ -819,9 +817,9 @@ namespace ttk {
 
       std::vector<dataType>scalarsTCBD = std::vector<dataType>(numTCBD);
 
-      for ( unsigned int i = dataMap.size() - 1 ; i <=  dataMap.size() -1 ; i-- ) {
+      for ( unsigned int i = nodeCorr.size() - 1 ; i <=  nodeCorr.size() -1 ; i-- ) {
         if(!stay[i]){
-          dataMap.erase(dataMap.begin() + i);
+          nodeCorr.erase(nodeCorr.begin() + i);
         }
       }
       
@@ -873,9 +871,7 @@ namespace ttk {
         }
       }
 
-      thresholdCBDptr->scalarsValues = std::make_shared<std::vector<dataType>>(scalarsTCBD);
-      thresholdCBDptr->scalars->values = (void *)(thresholdCBDptr->scalarsValues->data());
-      thresholdCBDptr->scalars->size = thresholdCBDptr->scalarsValues->size();
+      ftm::setTreeScalars<dataType>(*thresholdCBDptr, scalarsTCBD);
       
       return thresholdCBDptr;
     }
@@ -885,8 +881,8 @@ namespace ttk {
     std::pair<std::shared_ptr<ftm::MergeTree<dataType>>,std::vector<ftm::idNode>> computeCompleteBranchDecomposition(
       ftm::MergeTree<dataType>* inputMTptr, ftm::idNode pId, ftm::idNode cId ) {
       
-      using DataMap = std::vector<ftm::idNode>;
-      bool useDataMap = postprocess_ || useCBDThreshold_ || sortForestSolverInput_;
+      using NodeCorr = std::vector<ftm::idNode>;
+      bool useNodeCorr = postprocess_ || useCBDThreshold_ || sortForestSolverInput_;
       //=====================================================
       //Bottom up  through Edge Recursion of Input MergeTree
       //=====================================================
@@ -928,15 +924,13 @@ namespace ttk {
         scalarsCBD.push_back(inputMTptr->tree.template getValue<dataType>(pId));
         scalarsCBD.push_back(inputMTptr->tree.template getValue<dataType>(cId));
 
-        completeBDptr->scalarsValues = std::make_shared<std::vector<dataType>>(scalarsCBD);
-        completeBDptr->scalars->values = (void *)(completeBDptr->scalarsValues->data());
-        completeBDptr->scalars->size = completeBDptr->scalarsValues->size();
+        ftm::setTreeScalars<dataType>(*completeBDptr, scalarsCBD);
 
-        DataMap dataMap;
-        if (useDataMap) {
-          dataMap = DataMap(2);
-          dataMap[0] = pId;
-          dataMap[1] = cId;
+        NodeCorr nodeCorr;
+        if (useNodeCorr) {
+          nodeCorr = NodeCorr(2);
+          nodeCorr[0] = pId;
+          nodeCorr[1] = cId;
           //Temporary
           if (sortForestSolverInput_) {
             completeBDptr->tree.getNode(0)->setDataMap(pId);
@@ -949,7 +943,7 @@ namespace ttk {
         }
         
 
-        return {completeBDptr, dataMap};
+        return {completeBDptr, nodeCorr};
       }
       else{ 
         
@@ -963,7 +957,7 @@ namespace ttk {
         //---------------------------------------------------------
         //Recurse
         std::vector<std::shared_ptr<ftm::MergeTree<dataType>>> recursionResults(numCcs);
-        std::vector<DataMap> recursionDataMaps(numCcs);
+        std::vector<NodeCorr> recursionNodeCorrs(numCcs);
         
         #ifdef TTK_ENABLE_OPENMP4
         #pragma omp parallel for if(parallelFor_)
@@ -971,7 +965,7 @@ namespace ttk {
         for(unsigned int i = 0; i < numCcs; ++i){
           auto result = computeCompleteBranchDecomposition<dataType>(inputMTptr, cId, ccs[i]);
           recursionResults[i] = result.first;
-          recursionDataMaps[i] = result.second;          
+          recursionNodeCorrs[i] = result.second;          
         }    
         
         //---------------------------------------------------------
@@ -1003,10 +997,10 @@ namespace ttk {
         scalarsCBD[0] = inputMTptr->tree.template getValue<dataType>(pId);
         completeBDptr->tree.getNode(0)->setIsSubtree(true);
 
-        DataMap dataMap;
-        if(useDataMap){
-          dataMap = DataMap(numNodesResult);
-          dataMap[0] = pId;
+        NodeCorr nodeCorr;
+        if(useNodeCorr){
+          nodeCorr = NodeCorr(numNodesResult);
+          nodeCorr[0] = pId;
           //Temporary
           if (sortForestSolverInput_) {
             completeBDptr->tree.getNode(0)->setDataMap(pId);
@@ -1028,7 +1022,7 @@ namespace ttk {
         for(unsigned int i = 0; i < numCcs; ++i){
           //cciIH := CBD of Merge Tree rooted at [c,cc_i] through induction hypothesis 
           std::shared_ptr<ftm::MergeTree<dataType>> cciIH = recursionResults[i];
-          DataMap ldmIH = recursionDataMaps[i];
+          NodeCorr ldmIH = recursionNodeCorrs[i];
 
           unsigned int currOffset = numAddedNodes;
           mainSTNodes[i] = currOffset;
@@ -1047,8 +1041,8 @@ namespace ttk {
             dataType val = cciIH->tree.template getValue<dataType>(nId);
 
             scalarsCBD[newId] = val;
-            if(useDataMap){ 
-              dataMap[newId] = ldmIH[nId];
+            if(useNodeCorr){ 
+              nodeCorr[newId] = ldmIH[nId];
               //Temporary
               if (sortForestSolverInput_) {
                 newNode->setDataMap(nId);
@@ -1081,12 +1075,12 @@ namespace ttk {
             //Add (p-l) as a node
             completeBDptr->tree.makeNode(currExtendedMainBranch);
             scalarsCBD[currExtendedMainBranch] = scalarsCBD[currMainBranch];
-            completeBDptr->tree.getNode(currExtendedMainBranch)->setOrigin(0); 
+            completeBDptr->tree.getNode(currExtendedMainBranch)->setOrigin(0);
             numAddedNodes += 1;
 
             
-            if (useDataMap) {
-              dataMap[currExtendedMainBranch] = dataMap[currMainBranch];
+            if (useNodeCorr) {
+              nodeCorr[currExtendedMainBranch] = nodeCorr[currMainBranch];
               //Temporary
               if (sortForestSolverInput_) {
                 //completeBDptr->tree.getNode(currExtendedMainBranch)->setDataMap(pId);
@@ -1117,21 +1111,19 @@ namespace ttk {
           } 
         }
         //---------------------------------------------------------
-        completeBDptr->scalarsValues = std::make_shared<std::vector<dataType>>(scalarsCBD);
-        completeBDptr->scalars->values = (void *)(completeBDptr->scalarsValues->data());
-        completeBDptr->scalars->size = completeBDptr->scalarsValues->size();
-        return {completeBDptr, dataMap};
+        ftm::setTreeScalars<dataType>(*completeBDptr, scalarsCBD);
+        return {completeBDptr, nodeCorr};
       }
     }
 
     template <class dataType> 
-    std::shared_ptr<ftm::MergeTree<dataType>> computeCompleteBranchDecomposition(ftm::MergeTree<dataType>* inputMTptr, std::vector<ftm::idNode> &dataMap){
+    std::shared_ptr<ftm::MergeTree<dataType>> computeCompleteBranchDecomposition(ftm::MergeTree<dataType>* inputMTptr, std::vector<ftm::idNode> &nodeCorr){
       std::vector<ftm::idNode> children;
       inputMTptr->tree.getChildren(inputMTptr->tree.getRoot(),children);
 
       auto result = computeCompleteBranchDecomposition<dataType>(inputMTptr, inputMTptr->tree.getRoot(), children[0]);
       auto CBD = result.first;
-      dataMap = result.second;
+      nodeCorr = result.second;
 
       if (useCBDThreshold_) {
         std::vector<ftm::idNode> leaves;
@@ -1141,11 +1133,11 @@ namespace ttk {
         // number of leaves decremented as most persistent branch either way a choice
         unsigned int additionalChoices = static_cast<unsigned int>(((leaves.size()-1) * cbdThreshold_) / 100.0);
         if (cbdDebug_) {
-          std::cout << "Additional Choices:" << additionalChoices << "\n"
-                    << "Leaves size: " << leaves.size() << "\n"
-                    << "thresholdOfCBD: " << cbdThreshold_ << "\n";
+          std::cout << "Additional Choices:"  << additionalChoices << "\n"
+                    << "Leaves size: "        << leaves.size() << "\n"
+                    << "thresholdOfCBD: "     << cbdThreshold_ << "\n";
         }
-        CBD = transformToThresholdCBD<dataType>(CBD, dataMap, additionalChoices, inputMTptr);
+        CBD = transformToThresholdCBD<dataType>(CBD, nodeCorr, additionalChoices, inputMTptr);
       }
       
       return CBD;
@@ -1352,7 +1344,6 @@ namespace ttk {
                                bool cleanTreeT,
                                double persistenceThreshold,
                                std::vector<int> &nodeCorr,
-                               std::vector<ftm::idNode> &dataMap,
                                ftm::MergeTree<dataType> &preprocessedMT,
                                bool deleteInconsistentNodes = true,
                                bool removeMergedSaddles = false,
@@ -1430,7 +1421,10 @@ namespace ttk {
         
         preprocessedMT = ftm::copyMergeTree(mTree);
         
-        mTree = *computeCompleteBranchDecomposition<dataType>(&mTree, dataMap);
+        // nodeCorr: CBD node -> input tree node
+        std::vector<ftm::idNode> cbdNodeCorr;
+        mTree = *computeCompleteBranchDecomposition<dataType>(&mTree, cbdNodeCorr);
+        nodeCorr.assign(cbdNodeCorr.begin(), cbdNodeCorr.end());
         if (shortTreeStats_) {
           /*
           std::vector<ftm::idNode> subtrees;
@@ -1530,7 +1524,7 @@ namespace ttk {
     }
 
     
-    //No persistenceThreshold and dataMap+PreprocessSave
+    //No persistenceThreshold and PreprocessSave
     template <class dataType>
     void preprocessingPipeline(ftm::MergeTree<dataType> &mTree,
                                double epsilonTree,
@@ -1545,10 +1539,9 @@ namespace ttk {
                                int treeIdx = -1
                                 ) {
       ftm::MergeTree<dataType> dummyTree;
-      std::vector<ftm::idNode> localDataMap;                        
       preprocessingPipeline<dataType>(
         mTree, epsilonTree, epsilon2Tree, epsilon3Tree, branchDecompositionT,
-        useMinMaxPairT, cleanTreeT, persistenceThreshold_, nodeCorr,localDataMap, dummyTree,
+        useMinMaxPairT, cleanTreeT, persistenceThreshold_, nodeCorr, dummyTree,
         deleteInconsistentNodes, removeMergedSaddles, treeIdx);
     }
 
@@ -1562,17 +1555,16 @@ namespace ttk {
                               bool useMinMaxPairT,
                               bool cleanTreeT,
                               std::vector<int> &nodeCorr,        // No double before this!
-                              std::vector<ftm::idNode> &dataMap,
                               ftm::MergeTree<dataType> &preprocessedMT,
                               bool deleteInconsistentNodes = true,
                               bool removeMergedSaddles = false) {
         preprocessingPipeline<dataType>(
             mTree, epsilonTree, epsilon2Tree, epsilon3Tree, branchDecompositionT,
-            useMinMaxPairT, cleanTreeT, this->persistenceThreshold_, nodeCorr, dataMap, preprocessedMT,
+            useMinMaxPairT, cleanTreeT, this->persistenceThreshold_, nodeCorr, preprocessedMT,
             deleteInconsistentNodes, removeMergedSaddles);
     }
 
-    //No dataMap+PreprocessSave
+    //No PreprocessSave
     template <class dataType>
     void preprocessingPipeline(ftm::MergeTree<dataType> &mTree,
                               double epsilonTree,
@@ -1585,11 +1577,10 @@ namespace ttk {
                               std::vector<int> &nodeCorr,        
                               bool deleteInconsistentNodes = true,
                               bool removeMergedSaddles = false) {
-        std::vector<ftm::idNode> localDataMap;                        
         ftm::MergeTree<dataType> dummy;
         preprocessingPipeline<dataType>(
             mTree, epsilonTree, epsilon2Tree, epsilon3Tree, branchDecompositionT,
-            useMinMaxPairT, cleanTreeT, persistenceThreshold, nodeCorr, localDataMap, dummy,
+            useMinMaxPairT, cleanTreeT, persistenceThreshold, nodeCorr, dummy,
             deleteInconsistentNodes, removeMergedSaddles);
     }
 
@@ -1903,31 +1894,184 @@ namespace ttk {
         putBackMergedNodes<dataType>(tree);
     }
 
+
+    //Maybe add?
+    //-set VertexId2?
+    template <class dataType>
+    ftm::MergeTree<dataType> cbdToBDT(  ftm::FTMTree_MT *cbd,
+                                        const std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>  &outputMatching,
+                                        //std::vector<ftm::idNode> nodeCorr, //try to avoid because maybe someone would like to change code
+                                        bool isTree1
+                                                    ) {
+      //Matching corresponds to a subtree in the CBD, may not be full BDT        
+      const size_t numNodesCBD = cbd->getNumberOfNodes();
+      std::vector<ftm::idNode> matchingBDT(outputMatching.size());
+      std::transform(outputMatching.begin(), outputMatching.end(), matchingBDT.begin(),[isTree1](const auto &m) {
+          return isTree1 ? std::get<0>(m) : std::get<1>(m);
+        }
+      );
+      // Drop unmatched ids (>= numNodesCBD); remove_if alone does not shrink the vector
+      matchingBDT.erase(std::remove_if(matchingBDT.begin(), matchingBDT.end(), [numNodesCBD](ftm::idNode id){return id >= numNodesCBD;}),
+                        matchingBDT.end());
+      size_t bdtSize = matchingBDT.size(); // Branch consists of unique end points (*2), matching includes subtree nodes (/2); BDT has dummy nodes
+
+      ftm::MergeTree<dataType> bdt = ttk::ftm::createEmptyMergeTree<dataType>(bdtSize);
+      std::vector<dataType> scalarsBDT = std::vector<dataType>(bdtSize);
+
+      // CBD id -> BDT id, ftm::nullNodes if the CBD node is not matched
+      std::vector<ftm::idNode> map_cbdToBDT(numNodesCBD, ftm::nullNodes);
+      
+      //Make all nodes based on matchings, should i make nodeCorr accurate nodes? for comparison might be nice, but otherwise not necessary
+      for(ftm::idNode bID = 0; bID < bdtSize; ++bID){
+        ftm::idNode nID = bID;//nodeCorr[matchingBDT[i]];
+        bdt.tree.makeNode(nID);
+        scalarsBDT[bID] = cbd->template getValue<dataType>(matchingBDT[bID]);
+
+        map_cbdToBDT[matchingBDT[bID]] = nID;
+      }
+      
+      for(ftm::idNode bID_BDT = 0; bID_BDT < bdtSize; ++bID_BDT){
+        ftm::idNode bID_CBD = matchingBDT[bID_BDT];
+        ftm::Node* b_CBD = cbd->getNode(bID_CBD);
+
+        //ftm::Node* bdtNode = bdt->getNode(bID);
+
+        if (b_CBD->getIsSubtree()){
+          continue;
+        } 
+        
+        ftm::idNode pId = cbd->getParent(bID_CBD); //branch node has unique subtree node parent, so getParent instead getParentDAG
+        ftm::idNode pIdBDT = map_cbdToBDT[pId];
+        if(pIdBDT == ftm::nullNodes)
+          continue; // parent subtree node not matched
+
+        std::vector<ftm::idNode> children;
+        cbd->getChildren(bID_CBD, children); 
+
+        //set origin to dummy(leaf);  
+        bdt.tree.getNode(pIdBDT)->setOrigin(bID_BDT);
+        bdt.tree.getNode(bID_BDT)->setOrigin(pIdBDT);
+
+        //at this point i just need to know which id the children have, this would be easy with nodeCorr technically, but nodeCorr needs to be updated throughout the process if someone decides to change something.. so lets try to skip nodeCorr
+        for (ftm::idNode cId : children) {
+          ftm::idNode const cIdBDT = map_cbdToBDT[cId];
+          if(cIdBDT == ftm::nullNodes)
+            continue; // child subtree node not matched
+          bdt.tree.makeSuperArc(cIdBDT, pIdBDT);
+        }
+        
+      }
+
+      ftm::setTreeScalars<dataType>(bdt, scalarsBDT);
+
+      return bdt;
+    }
+
+    // CBD -> BDT in situ: the matched part of the CBD becomes the BDT by
+    // deleting nodes, so every node attribute stays where it is without
+    // copying it explicitly.
+    // Matched nodes (deletions included) define the BDT. This side of the
+    // matching is then remapped to BDT ids: one entry per branch (its dummy,
+    // the former branch node), every other id becomes ftm::nullNodes.
+    // nodeCorr (CBD node -> input node) becomes BDT node -> input node.
+    template <class dataType>
+    void cbdToBDTInSitu(
+      ftm::MergeTree<dataType> &cbd,
+      std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>
+        &outputMatching,
+      bool isTree1,
+      std::vector<int> &nodeCorr) {
+      ftm::FTMTree_MT *tree = &(cbd.tree);
+      const size_t numNodesCBD = tree->getNumberOfNodes();
+
+      std::vector<bool> isMatched(numNodesCBD, false);
+      for(const auto &m : outputMatching) {
+        ftm::idNode const id = isTree1 ? std::get<0>(m) : std::get<1>(m);
+        if(id < numNodesCBD)
+          isMatched[id] = true;
+      }
+
+      // 1) Fully disconnect unmatched nodes and reset all origins
+      //    (subtree nodes may have several parents, so no deleteNode here)
+      for(ftm::idNode id = 0; id < numNodesCBD; ++id) {
+        ftm::Node *node = tree->getNode(id);
+        node->setOrigin(ftm::nullVertex);
+        if(isMatched[id])
+          continue;
+        for(ftm::idSuperArc i = 0; i < node->getNumberOfUpSuperArcs(); ++i) {
+          ftm::idSuperArc const arcId = node->getUpSuperArcId(i);
+          tree->getNode(tree->getSuperArc(arcId)->getUpNodeId())
+            ->removeDownSuperArc(arcId);
+        }
+        for(ftm::idSuperArc i = 0; i < node->getNumberOfDownSuperArcs();
+            ++i) {
+          ftm::idSuperArc const arcId = node->getDownSuperArcId(i);
+          tree->getNode(tree->getSuperArc(arcId)->getDownNodeId())
+            ->removeUpSuperArc(arcId);
+        }
+        node->clearUpSuperArcs();
+        node->clearDownSuperArcs();
+      }
+
+      // 2) Matched branch nodes become dummies of their unique parent
+      //    subtree node, their children move up to it
+      std::vector<bool> isDummy(numNodesCBD, false);
+      for(ftm::idNode id = 0; id < numNodesCBD; ++id) {
+        if(not isMatched[id] or tree->getNode(id)->getIsSubtree())
+          continue;
+        ftm::idNode const parent = tree->getParent(id);
+        tree->deleteNode(id);
+        tree->getNode(id)->setOrigin(parent);
+        tree->getNode(parent)->setOrigin(id);
+        isDummy[id] = true;
+      }
+
+      // 3) Compact: drop the removed nodes, renumber the rest
+      std::vector<int> cleanCorr; // CBD node -> BDT node
+      ftm::cleanMergeTree<dataType>(cbd, cleanCorr);
+
+      // 4) Remap this side of the matching (the saddle end of each branch
+      //    is added later through the origin)
+      for(auto &m : outputMatching) {
+        ftm::idNode &id = isTree1 ? std::get<0>(m) : std::get<1>(m);
+        id = (id < numNodesCBD and isDummy[id]) ? cleanCorr[id] : ftm::nullNodes;
+      }
+
+      // 5) nodeCorr: CBD node -> input node becomes BDT node -> input node
+      std::vector<int> bdtNodeCorr(cbd.tree.getNumberOfNodes(), -1);
+      for(ftm::idNode id = 0; id < numNodesCBD; ++id)
+        if(cleanCorr[id] >= 0)
+          bdtNodeCorr[cleanCorr[id]] = nodeCorr[id];
+      nodeCorr = std::move(bdtNodeCorr);
+    }
+
     //Not fully implemented. Instead of converting, we use saved MT from preprocessing for now.
     template <class dataType>
     ftm::MergeTree<dataType> cbdToMergeTree( ftm::FTMTree_MT *CBD1,
                                                     ftm::FTMTree_MT *CBD2,
-                                                    std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>  &outputMatching,
-                                                    std::vector<ftm::idNode> dataMap1,
-                                                    std::vector<ftm::idNode> dataMap2
+                                                    const std::vector<std::tuple<ftm::idNode, ftm::idNode, double>>  &outputMatching,
+                                                    const std::vector<ftm::idNode> &nodeCorr1,
+                                                    const std::vector<ftm::idNode> &nodeCorr2
                                                     ) {
       //Matching corresponds to a subtree in the CBD, may not be full BDT        
-      unsigned int numNodesCBD1 = dataMap1.size();
-      unsigned int numNodesCBD2 = dataMap2.size();                                     
-      std::vector<ftm::idNode> matchingBDT1;
-      std::transform(outputMatching.begin(), outputMatching.end(), matchingBDT1.begin(),[](auto m) {
+      const size_t numNodesCBD1 = nodeCorr1.size();
+      const size_t numNodesCBD2 = nodeCorr2.size();
+      std::vector<ftm::idNode> matchingBDT1(outputMatching.size());
+      std::transform(outputMatching.begin(), outputMatching.end(), matchingBDT1.begin(),[](const auto &m) {
           return std::get<0>(m);
         }
       );
-      std::remove_if(matchingBDT1.begin(), matchingBDT1.end(), [numNodesCBD1](auto id){return id >= numNodesCBD1;});
+      matchingBDT1.erase(std::remove_if(matchingBDT1.begin(), matchingBDT1.end(), [numNodesCBD1](ftm::idNode id){return id >= numNodesCBD1;}),
+                         matchingBDT1.end());
       size_t mT1Size = matchingBDT1.size(); // Branch consists of unique end points (*2), matching includes subtree nodes (/2)
 
-      std::vector<ftm::idNode> matchingBDT2;
-      std::transform(outputMatching.begin(), outputMatching.end(), matchingBDT2.begin(),[](auto m) {
+      std::vector<ftm::idNode> matchingBDT2(outputMatching.size());
+      std::transform(outputMatching.begin(), outputMatching.end(), matchingBDT2.begin(),[](const auto &m) {
           return std::get<1>(m);
         }
       );
-      std::remove_if(matchingBDT2.begin(), matchingBDT2.end(), [numNodesCBD2](auto id){return id >= numNodesCBD2;});
+      matchingBDT2.erase(std::remove_if(matchingBDT2.begin(), matchingBDT2.end(), [numNodesCBD2](ftm::idNode id){return id >= numNodesCBD2;}),
+                         matchingBDT2.end());
 
       ftm::MergeTree<dataType> mT1 = ttk::ftm::createEmptyMergeTree<dataType>(mT1Size);
       return mT1;
@@ -1939,8 +2083,8 @@ namespace ttk {
     // ------------------------------------------------------------------------
     template <class dataType>
     void convertCompleteBranchDecompositionMatching(std::vector<std::tuple<ftm::idNode, ftm::idNode, double>> &outputMatching,
-                                                    std::vector<ftm::idNode> &dataMap1,
-                                                    std::vector<ftm::idNode> &dataMap2,
+                                                    std::vector<ftm::idNode> &nodeCorr1,
+                                                    std::vector<ftm::idNode> &nodeCorr2,
                                                     ftm::FTMTree_MT *CBD1, 
                                                     ftm::FTMTree_MT *CBD2,
                                                     ftm::FTMTree_MT *MT1, 
@@ -1949,8 +2093,8 @@ namespace ttk {
 
       std::vector<std::tuple<ftm::idNode, ftm::idNode, double>> toAdd;
 
-      unsigned int numNodesCBD1 = dataMap1.size();
-      unsigned int numNodesCBD2 = dataMap2.size();
+      unsigned int numNodesCBD1 = nodeCorr1.size();
+      unsigned int numNodesCBD2 = nodeCorr2.size();
 
       for(auto mTuple : outputMatching) {
         ftm::idNode node1 = std::get<0>(mTuple);
@@ -1966,8 +2110,8 @@ namespace ttk {
         ftm::idNode  MTnode1;
         ftm::idNode MTnode2;
 
-        if (mapped1) MTnode1 = dataMap1[node1];
-        if (mapped2) MTnode2 = dataMap2[node2];
+        if (mapped1) MTnode1 = nodeCorr1[node1];
+        if (mapped2) MTnode2 = nodeCorr2[node2];
 
          
         double cost = std::get<2>(mTuple);
@@ -1975,14 +2119,14 @@ namespace ttk {
 
         ftm::idNode  branchOrigin1;
         if (mapped1 && !isSubtree1) {
-          branchOrigin1 = dataMap1[CBD1->getParent(node1)];
+          branchOrigin1 = nodeCorr1[CBD1->getParent(node1)];
           MT1->getNode(branchOrigin1)->setOrigin(MTnode1);
           MT1->getNode(MTnode1)->setOrigin(branchOrigin1);
         }
 
         ftm::idNode  branchOrigin2;
         if (mapped2 && !isSubtree2) {
-          branchOrigin2 = dataMap2[CBD2->getParent(node2)];
+          branchOrigin2 = nodeCorr2[CBD2->getParent(node2)];
           MT2->getNode(branchOrigin2)->setOrigin(MTnode2);
           MT2->getNode(MTnode2)->setOrigin(branchOrigin2);
         }
@@ -1998,16 +2142,16 @@ namespace ttk {
           std::cout << "(" <<std::to_string(std::get<0>(t)) <<";"<<std::to_string(std::get<1>(t)) <<"), ";
         }
 
-        std::cout << "\ndataMap1 with size "<< dataMap1.size()<< " : ";
+        std::cout << "\nnodeCorr1 with size "<< nodeCorr1.size()<< " : ";
         int i=0;
-        for (auto t : dataMap1) {
+        for (auto t : nodeCorr1) {
           std::cout << "(" <<i <<";"<< t <<"), ";
           i++;
         }
 
-        std::cout << "\ndataMap2 with size "<< dataMap2.size()<< " : ";
+        std::cout << "\nnodeCorr2 with size "<< nodeCorr2.size()<< " : ";
         i=0;
-        for (auto t : dataMap2) {
+        for (auto t : nodeCorr2) {
           std::cout << "(" <<i <<";"<< t <<"), ";
           i++;
         }
