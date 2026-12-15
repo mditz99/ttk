@@ -1416,6 +1416,14 @@ namespace ttk {
         }
       
       if(completeBranchDecomposition_){
+        // Epsilon processing as for the BDT (elder rule), then back to a
+        // merge tree: the CBD is built on the same edited tree
+        if(epsilonTree != 0 or epsilon2Tree != 100) {
+          tree = computeBranchDecomposition<dataType>(tree, treeNodeMerged);
+          persistenceMerging<dataType>(tree, epsilon2Tree, epsilon3Tree);
+          branchDecompositionToTree<dataType>(tree);
+        }
+
         // nodeCorr: CBD node -> input tree node
         std::vector<ftm::idNode> cbdNodeCorr;
         mTree = *computeCompleteBranchDecomposition<dataType>(&mTree, cbdNodeCorr);
